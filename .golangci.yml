@@ -1,0 +1,192 @@
+version: "2"
+
+issues:
+  # Report every finding.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: standard
+  enable:
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - canonicalheader
+    - copyloopvar
+    - decorder
+    - durationcheck
+    - embeddedstructfieldcheck
+    - errchkjson
+    - errname
+    - errorlint
+    - exhaustive
+    - exptostd
+    - forbidigo
+    - forcetypeassert
+    - gocheckcompilerdirectives
+    - gochecknoinits
+    - gochecksumtype
+    - goconst
+    - gocritic
+    - gosec
+    - grouper
+    - iface
+    - importas
+    - inamedparam
+    - intrange
+    - maintidx
+    - makezero
+    - mirror
+    - misspell
+    - musttag
+    - nakedret
+    - nilerr
+    - nilnesserr
+    - nilnil
+    - noctx
+    - nolintlint
+    - nosprintfhostport
+    - perfsprint
+    - reassign
+    - recvcheck
+    - revive
+    - tagalign
+    - testableexamples
+    - tparallel
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
+    - wrapcheck
+    # Enable each of these in the PR that adds the dependency it checks:
+    # - sloglint      # with log/slog
+    # - loggercheck   # with log/slog
+    # - spancheck     # with OpenTelemetry
+    # - promlinter    # with Prometheus
+    # - protogetter   # with protobuf
+    # - testifylint   # with testify
+
+  settings:
+    decorder:
+      dec-order:
+        - type
+        - const
+        - var
+        - func
+      disable-dec-order-check: false
+      disable-init-func-first-check: false
+      disable-dec-num-check: false
+
+    errcheck:
+      check-blank: true
+      check-type-assertions: true
+
+    exhaustive:
+      check:
+        - switch
+        - mapliteral
+        - typeswitch
+      default-signifies-exhaustive: false
+      default-case-required: true
+
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^fmt\.Print(f|ln)?$
+          pkg: ^fmt$
+          msg: write to a logger or an explicit io.Writer
+        - pattern: ^print(ln)?$
+          msg: write to a logger or an explicit io.Writer
+        - pattern: ^http\.(Get|Head|Post|PostForm|DefaultClient)$
+          pkg: ^net/http$
+          msg: use an *http.Client with a timeout and a request built with a context
+        - pattern: ^os\.Exit$
+          pkg: ^os$
+          msg: return an error; only command entrypoints may exit
+        - pattern: ^log\.Fatal(f|ln)?$
+          pkg: ^log$
+          msg: return an error; only command entrypoints may exit
+        - pattern: ^os\.(Getenv|LookupEnv)$
+          pkg: ^os$
+          msg: read configuration in the configuration package
+        - pattern: ^panic$
+          msg: return an error
+
+    goconst:
+      ignore-tests: false
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+        - experimental
+        - opinionated
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+
+    grouper:
+      import-require-single-import: true
+      import-require-grouping: true
+      const-require-single-const: true
+      const-require-grouping: true
+      var-require-single-var: true
+      var-require-grouping: true
+
+    importas:
+      # Turn on with the first alias entry. With an empty alias list it
+      # reports every plain import, together with no-extra-aliases.
+      no-unaliased: false
+      no-extra-aliases: true
+
+    misspell:
+      locale: US
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+
+    revive:
+      enable-all-rules: true
+      rules:
+        - name: add-constant
+          disabled: true
+        - name: line-length-limit
+          disabled: true
+        - name: file-header
+          disabled: true
+        - name: banned-characters
+          disabled: true
+        - name: max-public-structs
+          disabled: true
+
+    staticcheck:
+      checks:
+        - all
+
+    tagalign:
+      align: true
+      sort: true
+      strict: true
+
+    unparam:
+      check-exported: true
+
+  exclusions:
+    rules:
+      # Only command entrypoints decide when the process ends.
+      - path: ^cmd/[^/]+/main\.go$
+        linters:
+          - forbidigo
+        text: (os\.Exit|log\.Fatal)
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
