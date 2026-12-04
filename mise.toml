@@ -3,6 +3,7 @@
 go = { version = '1.27.4', postinstall = "go install github.com/go-delve/delve/cmd/dlv@latest" }
 golangci-lint = '2.15.0'
 shellcheck = 'latest'
-"go:golang.org/x/vuln/cmd/govulncheck" = 'v1.9.0'
+# Keep aligned with the `tool` directive in go.mod, which CI uses via `go tool govulncheck`
+"go:golang.org/x/vuln/cmd/govulncheck" = 'v1.10.0'
 # Keep aligned with the `tool` directive in go.mod, which CI uses via `go tool gotestsum`
 "go:gotest.tools/gotestsum" = 'v1.13.0'
