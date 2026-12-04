@@ -1,0 +1,43 @@
+name: govulncheck
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Advisories are published independently of commits, so a tree that was
+  # clean at merge time can become vulnerable later. The weekly run re-checks
+  # main and surfaces new findings as code scanning alerts.
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # In SARIF mode govulncheck exits 0 regardless of findings. Pull requests
+      # are gated by the code scanning merge protection rule on main instead.
+      - name: Run govulncheck
+        run: go tool govulncheck -format sarif ./... > govulncheck.sarif
+
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: govulncheck.sarif
