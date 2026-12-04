@@ -32,6 +32,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # setup-go saves its cache once per key, and the CI build job
+          # resolves the same default key. Hashing this workflow too gives
+          # this job a key of its own, so its govulncheck build gets cached.
+          cache-dependency-path: |
+            go.mod
+            .github/workflows/govulncheck.yml
 
       # In SARIF mode govulncheck exits 0 regardless of findings. Pull requests
       # are gated by the code scanning merge protection rule on main instead.
