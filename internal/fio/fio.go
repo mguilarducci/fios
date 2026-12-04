@@ -8,7 +8,7 @@ type (
 	// Fio is a timeline of activities.
 	Fio struct {
 		ID     ID     `json:"id"`
-		Number int    `json:"number,omitempty"`
+		Number int    `json:"number"`
 		Title  string `json:"title"`
 	}
 )
