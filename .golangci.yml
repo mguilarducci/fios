@@ -54,6 +54,7 @@ linters:
     - revive
     - tagalign
     - testableexamples
+    - testifylint
     - tparallel
     - unconvert
     - unparam
@@ -68,7 +69,6 @@ linters:
     # - spancheck     # with OpenTelemetry
     # - promlinter    # with Prometheus
     # - protogetter   # with protobuf
-    # - testifylint   # with testify
 
   settings:
     decorder:
@@ -178,6 +178,9 @@ linters:
       align: true
       sort: true
       strict: true
+
+    testifylint:
+      enable-all: true
 
     unparam:
       check-exported: true
