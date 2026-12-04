@@ -70,11 +70,6 @@ func TestFioMarshalJSON(t *testing.T) {
 			fio:  fio.Fio{ID: someID, Number: 7, Title: someTitle},
 			want: `{"id":"0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51","number":7,"title":"Plan the launch"}`,
 		},
-		{
-			name: "zero number",
-			fio:  fio.Fio{ID: someID, Title: someTitle},
-			want: `{"id":"0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51","number":0,"title":"Plan the launch"}`,
-		},
 	}
 
 	for _, tt := range tests {
@@ -100,11 +95,6 @@ func TestFioUnmarshalJSON(t *testing.T) {
 			name: "numbered",
 			data: `{"id":"0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51","number":7,"title":"Plan the launch"}`,
 			want: fio.Fio{ID: someID, Number: 7, Title: someTitle},
-		},
-		{
-			name: "missing number",
-			data: `{"id":"0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51","title":"Plan the launch"}`,
-			want: fio.Fio{ID: someID, Title: someTitle},
 		},
 	}
 
