@@ -7,3 +7,14 @@ shellcheck = 'latest'
 "go:golang.org/x/vuln/cmd/govulncheck" = 'v1.10.0'
 # Keep aligned with the `tool` directive in go.mod, which CI uses via `go tool gotestsum`
 "go:gotest.tools/gotestsum" = 'v1.13.0'
+# Keep aligned with the `tool` directive in go.mod, which CI uses via `go tool actionlint`
+"go:github.com/rhysd/actionlint/cmd/actionlint" = 'v1.7.12'
+# CI pins zizmor in the `zizmor` job of .github/workflows/ci.yml; keep aligned
+zizmor = '1.33.1'
+
+# Mirrors the `actionlint` and `zizmor` jobs in .github/workflows/ci.yml.
+# zizmor runs its online audits only when GH_TOKEN is set, for example
+# `GH_TOKEN=$(gh auth token) mise run lint:actions`.
+[tasks."lint:actions"]
+description = "Lint GitHub Actions workflows with actionlint and zizmor"
+run = ['actionlint', 'zizmor --persona=pedantic --strict-collection .']
