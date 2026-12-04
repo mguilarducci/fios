@@ -83,7 +83,18 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # Same reason as the test job: a key of its own, so the go-licenses
+          # build gets cached instead of racing the build job for the default key.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            .github/workflows/ci.yml
 
+      # GOOS/GOARCH go only to go-licenses, where they pick the dependency set
+      # to check. `go tool -n` builds go-licenses for the host and prints its
+      # path; with GOOS/GOARCH set it would build a linux binary, which breaks
+      # the mise task on macOS. Keep `bin=` a plain assignment so `bash -e`
+      # still stops when `go tool -n` fails.
       - name: Check dependency licenses
         run: |
           bin="$(go tool -n go-licenses)"
