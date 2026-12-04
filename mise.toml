@@ -1,7 +1,7 @@
 [tools]
 # Please also keep the version aligned in the go.mod file
 go = { version = '1.27.4', postinstall = "go install github.com/go-delve/delve/cmd/dlv@latest" }
-# CI reads this exact line (name = 'version') to pin golangci-lint-action
+# Keep aligned with the lint job in .github/workflows/ci.yml
 golangci-lint = '2.15.0'
 shellcheck = 'latest'
 "go:golang.org/x/vuln/cmd/govulncheck" = 'v1.9.0'

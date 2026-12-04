@@ -4,6 +4,8 @@ issues:
   # Report every finding.
   max-issues-per-linter: 0
   max-same-issues: 0
+  # Keep findings from different linters on the same line.
+  uniq-by-line: false
 
 linters:
   default: standard
@@ -142,6 +144,8 @@ linters:
       # Turn on with the first alias entry. With an empty alias list it
       # reports every plain import, together with no-extra-aliases.
       no-unaliased: false
+      # Every alias needs an entry here, even one forced by a name clash
+      # (crypto/rand next to math/rand).
       no-extra-aliases: true
 
     misspell:

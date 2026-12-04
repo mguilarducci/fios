@@ -79,18 +79,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-
-      # mise.toml pins the golangci-lint version; the action cannot read it.
-      - name: Read golangci-lint version from mise.toml
-        id: golangci-lint-version
-        run: |
-          version="$(sed -n "s/^golangci-lint = '\(.*\)'$/\1/p" mise.toml)"
-          test -n "$version"
-          echo "version=v$version" >> "$GITHUB_OUTPUT"
+          # Same reason as the test job: a key of its own, so the go fix and
+          # tidy work gets cached instead of racing the build job for the
+          # default key.
+          cache-dependency-path: |
+            go.mod
+            .golangci.yml
+            .github/workflows/ci.yml
 
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: ${{ steps.golangci-lint-version.outputs.version }}
+          version: v2.15.0
 
       - name: Check go.mod and go.sum are tidy
         run: go mod tidy -diff
