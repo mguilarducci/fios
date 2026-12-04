@@ -1,6 +1,10 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+
+	_ "github.com/juju/errors"
+)
 
 func main() {
 	fmt.Println("hello, world")
