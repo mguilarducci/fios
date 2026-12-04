@@ -97,11 +97,48 @@ jobs:
       - name: Check go fix has nothing to change
         run: go fix -diff ./...
 
+  # Fails when a package compiled into the binary, direct or transitive, has
+  # a license outside the allowlist. To exempt a misdetected module, add
+  # `--ignore <module>` with a comment giving the reason and a link to its
+  # real license. Keep aligned with the `lint:licenses` task in mise.toml.
+  licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A key of its own, distinct from build (go.sum) and test (go.mod +
+          # ci.yml), so the go-licenses build gets cached too.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            .github/workflows/ci.yml
+
+      # GOOS/GOARCH/CGO_ENABLED go only to go-licenses, where they pick the
+      # dependency set to check: the same as the deployed binary's build.
+      # `go tool -n` builds go-licenses for the host and prints its path; with
+      # GOOS/GOARCH set it would build a linux binary, which breaks the mise
+      # task on macOS. Keep `bin=` a plain assignment so `bash -e` still stops
+      # when `go tool -n` fails.
+      - name: Check dependency licenses
+        run: |
+          bin="$(go tool -n go-licenses)"
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 "$bin" check \
+            --allowed_licenses=MIT,Apache-2.0,BSD-3-Clause,BSD-2-Clause,ISC,MPL-2.0 \
+            ./...
+
   # The single required check for main. List every job in `needs`; jobs that
   # may be skipped go in `allowed-skips` explicitly.
   check-mergeability:
     if: always()
-    needs: [test, build, lint]
+    needs: [test, build, lint, licenses]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
