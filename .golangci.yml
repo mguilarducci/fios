@@ -65,7 +65,9 @@ linters:
     - wrapcheck
     # Enable each of these in the PR that adds the dependency it checks:
     # - sloglint      # with log/slog
-    # - loggercheck   # with log/slog
+    # loggercheck stays off: for zap it only checks the key-value pairs of the
+    # sugared logger, which forbidigo bans.
+    # - loggercheck
     # - spancheck     # with OpenTelemetry
     # - promlinter    # with Prometheus
     # - protogetter   # with protobuf
@@ -115,6 +117,24 @@ linters:
           msg: read configuration in the configuration package
         - pattern: ^panic$
           msg: return an error
+        # zap's fatal calls stay banned in main too: run logs the error and
+        # main is the single exit point. Their message must not match the
+        # entrypoint exclusion below.
+        - pattern: ^zap\.(Logger|SugaredLogger)\.Fatal(f|ln|w)?$
+          pkg: ^go\.uber\.org/zap$
+          msg: return an error; run logs it and main exits
+        - pattern: ^zap\.(Logger|SugaredLogger)\.D?Panic(f|ln|w)?$
+          pkg: ^go\.uber\.org/zap$
+          msg: return an error
+        - pattern: ^zap\.(L|S|ReplaceGlobals|RedirectStdLog|RedirectStdLogAt)$
+          pkg: ^go\.uber\.org/zap$
+          msg: inject the *zap.Logger; do not use zap's globals
+        - pattern: ^zap\.Must$
+          pkg: ^go\.uber\.org/zap$
+          msg: return an error
+        - pattern: ^zap\.Logger\.Sugar$
+          pkg: ^go\.uber\.org/zap$
+          msg: use the typed *zap.Logger API
 
     goconst:
       ignore-tests: false
@@ -191,11 +211,12 @@ linters:
 
   exclusions:
     rules:
-      # Only command entrypoints decide when the process ends.
+      # Only command entrypoints decide when the process ends. Match the
+      # message, not the call: type-aware findings name the variable.
       - path: ^cmd/[^/]+/main\.go$
         linters:
           - forbidigo
-        text: (os\.Exit|log\.Fatal)
+        text: only command entrypoints may exit
 
 formatters:
   enable:
