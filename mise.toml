@@ -12,19 +12,3 @@ shellcheck = 'latest'
 "go:github.com/rhysd/actionlint/cmd/actionlint" = 'v1.7.12'
 # CI pins zizmor in the `zizmor` job of .github/workflows/ci.yml; keep aligned
 zizmor = '1.33.1'
-
-# Keep aligned with the `licenses` job in .github/workflows/ci.yml.
-# GOOS/GOARCH/CGO_ENABLED go only to go-licenses, where they pick the
-# dependency set to check: the same as the deployed binary's build. If they
-# were also set for `go tool`, it would build a linux go-licenses binary that
-# cannot run on macOS.
-[tasks."lint:licenses"]
-description = "Check licenses of the binary's dependencies"
-run = 'bin="$(go tool -n go-licenses)" && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 "$bin" check --allowed_licenses=MIT,Apache-2.0,BSD-3-Clause,BSD-2-Clause,ISC,MPL-2.0 ./...'
-
-# Mirrors the `actionlint` and `zizmor` jobs in .github/workflows/ci.yml.
-# zizmor runs its online audits only when GH_TOKEN is set, for example
-# `GH_TOKEN=$(gh auth token) mise run lint:actions`.
-[tasks."lint:actions"]
-description = "Lint GitHub Actions workflows with actionlint and zizmor"
-run = ['actionlint', 'zizmor --persona=pedantic --strict-collection .']

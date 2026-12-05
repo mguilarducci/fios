@@ -103,7 +103,8 @@ jobs:
   # Fails when a package compiled into the binary, direct or transitive, has
   # a license outside the allowlist. To exempt a misdetected module, add
   # `--ignore <module>` with a comment giving the reason and a link to its
-  # real license. Keep aligned with the `lint:licenses` task in mise.toml.
+  # real license. Keep aligned with the `lint:licenses` task in
+  # mise-tasks/lint/licenses.
   licenses:
     name: licenses
     runs-on: ubuntu-latest
