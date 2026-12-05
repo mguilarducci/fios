@@ -1,0 +1,13 @@
+# Gitleaks config for `mise run lint:secrets`: the default rule set, plus
+# an allowlist for false positives.
+
+[extend]
+useDefault = true
+
+# The allowlist is empty on purpose. Gitleaks rejects an allowlist without
+# checks, so uncomment it when the first false positive comes up, and add only
+# what that finding needs, for example:
+#
+# [[allowlists]]
+# description = "Why these matches are not secrets"
+# paths = ['''^path/to/fixture\.txt$''']

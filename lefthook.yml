@@ -1,0 +1,20 @@
+# Git hooks, installed by `mise install`. See README.md for how to skip them.
+# Personal tweaks go in the git-ignored lefthook-local.yml.
+
+# Fail instead of silently skipping the hooks when lefthook cannot be found.
+assert_lefthook_installed: true
+
+pre-commit:
+  parallel: true
+  commands:
+    secrets:
+      run: mise run lint:secrets staged
+
+pre-push:
+  parallel: true
+  scripts:
+    # .lefthook/pre-push/secrets runs `mise run lint:secrets range <push-url>`.
+    secrets:
+      runner: bash
+      # Pass git's pre-push refs on stdin, so only the pushed commits are scanned.
+      use_stdin: true
