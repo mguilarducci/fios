@@ -8,10 +8,11 @@
 #
 # A fully staged file is formatted, and lefthook stages it again
 # (`stage_fixed`), so the fix lands in the commit. A partially staged file
-# (with unstaged changes too) is never rewritten: lefthook hides its unstaged changes while the jobs run and puts
-# them back afterwards with a zero-context patch, which can land in the wrong
-# place once a formatter has moved lines. Its staged version is only checked,
-# and the commit fails if it is not formatted.
+# (with unstaged changes too) is never rewritten: lefthook hides its unstaged
+# changes while the jobs run and puts them back afterwards with a zero-context
+# patch, which can land in the wrong place once a formatter has moved lines.
+# Its staged version is only checked, and the commit fails if it is not
+# formatted.
 #
 # While the jobs run, lefthook has already hidden those unstaged changes, so
 # the files look fully staged. That is why the list is recorded in `setup`,
@@ -57,13 +58,14 @@ for file in "$@"; do
   fi
 done
 
+status=0
+
 # lefthook re-stages the fixed files itself (stage_fixed), after every job and
 # while the unstaged changes are still hidden.
 if ((${#full[@]})); then
-  golangci-lint fmt "${full[@]}"
+  golangci-lint fmt "${full[@]}" || status=1
 fi
 
-status=0
 for file in ${partial[@]+"${partial[@]}"}; do
   # A formatter error leaves the output empty, so the check fails closed.
   if ! cmp -s <(git show ":$file") <(git show ":$file" | golangci-lint fmt --stdin); then
@@ -73,4 +75,11 @@ for file in ${partial[@]+"${partial[@]}"}; do
     status=1
   fi
 done
+
+# lefthook skips stage_fixed when the job fails. Stage the formatted files
+# here, or they would stay formatted but unstaged, and look partially staged
+# on the next commit.
+if ((status != 0 && ${#full[@]})); then
+  git add -- "${full[@]}"
+fi
 exit "$status"
