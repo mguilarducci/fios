@@ -109,17 +109,17 @@ linters:
         - pattern: ^os\.Exit$
           pkg: ^os$
           msg: return an error; only command entrypoints may exit
+        # Fatal log calls (log's here, zap's below) stay banned in main too:
+        # run logs the error and main is the single exit point. They share a
+        # message that must not match the entrypoint exclusion below.
         - pattern: ^log\.Fatal(f|ln)?$
           pkg: ^log$
-          msg: return an error; only command entrypoints may exit
+          msg: return an error; run logs it and main exits
         - pattern: ^os\.(Getenv|LookupEnv)$
           pkg: ^os$
           msg: read configuration in the configuration package
         - pattern: ^panic$
           msg: return an error
-        # zap's fatal calls stay banned in main too: run logs the error and
-        # main is the single exit point. Their message must not match the
-        # entrypoint exclusion below.
         - pattern: ^zap\.(Logger|SugaredLogger)\.Fatal(f|ln|w)?$
           pkg: ^go\.uber\.org/zap$
           msg: return an error; run logs it and main exits
@@ -211,9 +211,8 @@ linters:
 
   exclusions:
     rules:
-      # Only command entrypoints decide when the process ends. This exempts
-      # every rule whose message contains this text (os.Exit and log.Fatal);
-      # zap's Fatal rule uses a different message, so it stays banned in main.
+      # Only command entrypoints decide when the process ends; exempts every
+      # rule whose message contains this text.
       - path: ^cmd/[^/]+/main\.go$
         linters:
           - forbidigo
