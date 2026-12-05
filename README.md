@@ -18,14 +18,14 @@ repairs the hooks.
 
 [lefthook](https://lefthook.dev) runs these checks, configured in `lefthook.yml`:
 
-| Hook       | Command                                      | What it checks                                         |
-| ---------- | -------------------------------------------- | ------------------------------------------------------ |
-| pre-commit | `mise run fmt:staged <staged .go files>`     | Formats staged Go files and adds the fixes             |
-| pre-commit | `mise run lint:gomod`                        | `go.mod`/`go.sum` are tidy (only when one is staged)   |
-| pre-commit | `mise run lint:secrets staged`               | Secrets in the staged changes                          |
-| pre-push   | `mise run lint:secrets range <push-url>`     | Secrets in the commits being pushed                    |
-| pre-push   | `mise run --at <pushed commit> check`        | Lints, vulnerability scan and tests                    |
-| pre-push   | `mise run --at <pushed commit> lint:actions` | GitHub Actions files (only when the push changes them) |
+| Hook       | Command                                   | What it checks                                                                   |
+| ---------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| pre-commit | `mise run fmt:staged <staged .go files>`  | Formats staged Go files and adds the fixes                                       |
+| pre-commit | `mise run lint:gomod`                     | `go.mod`/`go.sum` are tidy (only when one is staged)                             |
+| pre-commit | `mise run lint:secrets staged`            | Secrets in the staged changes                                                    |
+| pre-push   | `mise run lint:secrets range <push-url>`  | Secrets in the commits being pushed                                              |
+| pre-push   | `mise run --at <pushed tip> check`        | Lints, vulnerability scan and tests, with the pushed tip's own tasks (see below) |
+| pre-push   | `mise run --at <pushed tip> lint:actions` | GitHub Actions files (only when the push changes them)                           |
 
 The secret scan uses [gitleaks](https://github.com/gitleaks/gitleaks) with
 `.gitleaks.toml`. Run `mise run lint:secrets` to scan the full history.
@@ -47,7 +47,14 @@ runs `check` and `lint:actions` on each pushed branch or tag tip in a
 temporary worktree.
 In the hook, `check` leaves out `lint:secrets` and `lint:actions`, which the
 other pre-push jobs run on the pushed commits only. Run `mise run check`
-yourself to check the working tree before pushing.
+yourself to check the working tree before pushing. A pushed tip from before
+these hooks (a lower branch of a stack, an old tag) has no `check` task, so
+the hook skips it and says so.
+
+Checking a pushed tip runs that commit's own mise tasks and tests, with no
+trust prompt (mise trusts it because the main checkout is trusted), even for
+a branch you never checked out. Before pushing someone else's commits that
+you haven't read, skip those jobs: `LEFTHOOK_EXCLUDE=check,actions git push ...`.
 
 `mise run lint` runs every read-only lint. `mise run lint:vuln` (govulncheck)
 needs the network, so only `mise run check` runs it, with `lint` and
