@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/go-playground/validator/v10/non-standard/validators"
 )
 
 // rule names a broken rule: the struct field and the tag it failed.
@@ -16,11 +17,16 @@ type rule struct {
 var (
 	// sentinels maps each rule to the sentinel error that reports it.
 	sentinels = map[rule]error{
-		{field: "ID", tag: "required"}: ErrEmptyID,
+		{field: "ID", tag: "required"}:       ErrEmptyID,
+		{field: "Number", tag: "gte"}:        ErrInvalidNumber,
+		{field: "Title", tag: "notblank"}:    ErrBlankTitle,
+		{field: "AuthorID", tag: "required"}: ErrEmptyAuthorID,
 	}
 
 	// tags maps each custom tag name to the function that checks it.
-	tags = map[string]validator.Func{}
+	tags = map[string]validator.Func{
+		"notblank": validators.NotBlank,
+	}
 
 	// validate is the package's validator instance, with every tag in tags
 	// registered.

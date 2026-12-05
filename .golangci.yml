@@ -169,6 +169,10 @@ linters:
           disabled: true
         - name: max-public-structs
           disabled: true
+        # Custom validate tags registered by domain packages (ADR 0002).
+        - name: struct-tag
+          arguments:
+            - validate,notblank
 
     staticcheck:
       checks:

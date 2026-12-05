@@ -16,9 +16,9 @@ type (
 
 	// Fio is a timeline of activities.
 	Fio struct {
-		ID       ID `validate:"required"`
-		Number   int
-		Title    string
+		ID       ID     `validate:"required"`
+		Number   int    `validate:"gte=1"`
+		Title    string `validate:"notblank"`
 		Body     string
 		Priority Priority
 		Status   Status
@@ -26,7 +26,7 @@ type (
 
 		// AuthorID identifies the Author: an opaque identifier, currently a
 		// UUID in text form.
-		AuthorID string
+		AuthorID string `validate:"required"`
 	}
 )
 

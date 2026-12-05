@@ -12,4 +12,13 @@ var (
 
 	// ErrEmptyID reports a Fio without an ID.
 	ErrEmptyID = errors.New("fio: empty ID")
+
+	// ErrInvalidNumber reports a Fio whose Number is below one.
+	ErrInvalidNumber = errors.New("fio: invalid number")
+
+	// ErrBlankTitle reports a Fio whose Title is empty or only whitespace.
+	ErrBlankTitle = errors.New("fio: blank title")
+
+	// ErrEmptyAuthorID reports a Fio without an Author.
+	ErrEmptyAuthorID = errors.New("fio: empty author ID")
 )
