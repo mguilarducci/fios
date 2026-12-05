@@ -16,7 +16,7 @@ type (
 
 	// Fio is a timeline of activities.
 	Fio struct {
-		ID       ID
+		ID       ID `validate:"required"`
 		Number   int
 		Title    string
 		Body     string
