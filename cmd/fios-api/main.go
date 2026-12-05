@@ -9,10 +9,12 @@ import (
 	"go.uber.org/fx"
 )
 
-// main is the single exit point of the process. Everything else, every
-// deferred call included, lives in run, so deferred work always runs.
+// main is the single exit point of the process: it reports run's error and
+// exits with status 1. Everything else, every deferred call included, lives
+// in run, so deferred work always runs.
 func main() {
 	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
@@ -23,12 +25,18 @@ func options() fx.Option {
 	return fx.Options()
 }
 
-// run builds the application from the production options plus extra, which
-// only tests pass. It starts the application, waits until it is asked to stop
-// (SIGINT, SIGTERM or fx's Shutdowner) and stops it, with fx's start and stop
-// timeouts bounding each step.
+// run builds the application from the production options plus extra, then
+// starts it, waits until it is asked to stop (SIGINT, SIGTERM or fx's
+// Shutdowner) and stops it, with fx's start and stop timeouts bounding each
+// step. extra is for tests only; production providers go in options.
 func run(extra ...fx.Option) error {
 	app := fx.New(options(), fx.Options(extra...))
+
+	// fx listens for SIGINT and SIGTERM only once Done is called. Calling it
+	// before Start means a signal received during start is kept and delivered
+	// once start succeeds, instead of killing the process before stop hooks
+	// and deferred cleanup run.
+	done := app.Done()
 
 	startCtx, cancelStart := context.WithTimeout(context.Background(), app.StartTimeout())
 	defer cancelStart()
@@ -39,7 +47,7 @@ func run(extra ...fx.Option) error {
 		return fmt.Errorf("start: %w", err)
 	}
 
-	<-app.Done()
+	<-done
 
 	stopCtx, cancelStop := context.WithTimeout(context.Background(), app.StopTimeout())
 	defer cancelStop()
