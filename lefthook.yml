@@ -6,12 +6,15 @@ assert_lefthook_installed: true
 
 pre-commit:
   parallel: true
+  setup:
+    # Runs before lefthook hides unstaged changes; see mise-tasks/fmt/staged.
+    - run: mise run fmt:staged --save-partial
   commands:
     fmt:
       glob: "*.go"
-      run: mise run fmt {staged_files}
-      # Re-stage the formatted files, so the fixes land in the commit.
-      stage_fixed: true
+      # Formats and re-stages fully staged files; only checks partially
+      # staged ones, which it never rewrites.
+      run: mise run fmt:staged {staged_files}
     gomod:
       glob:
         - go.mod
