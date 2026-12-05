@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Lint GitHub Actions workflows with actionlint and zizmor"
+
+# Mirrors the `actionlint` and `zizmor` jobs in .github/workflows/ci.yml.
+# zizmor runs its online audits only when GH_TOKEN is set, for example
+# `GH_TOKEN=$(gh auth token) mise run lint:actions`.
+
+set -euo pipefail
+
+actionlint
+zizmor --persona=pedantic --strict-collection .
