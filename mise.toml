@@ -20,3 +20,7 @@ gitleaks = '8.30.1'
 [hooks]
 # Runs after every `mise install`, so each clone gets the git hooks
 postinstall = "lefthook install"
+
+[tasks.fmt]
+description = "Format Go files: the given files, or the whole tree"
+run = "golangci-lint fmt"
