@@ -7,6 +7,16 @@ assert_lefthook_installed: true
 pre-commit:
   parallel: true
   commands:
+    fmt:
+      glob: "*.go"
+      run: mise run fmt {staged_files}
+      # Re-stage the formatted files, so the fixes land in the commit.
+      stage_fixed: true
+    gomod:
+      glob:
+        - go.mod
+        - go.sum
+      run: mise run lint:gomod
     secrets:
       run: mise run lint:secrets staged
 
