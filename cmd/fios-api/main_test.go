@@ -67,13 +67,16 @@ func TestRunStopsNothingAfterAStartTimeout(t *testing.T) {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 
-	var stops atomic.Int32
+	var (
+		started atomic.Bool
+		stops   atomic.Int32
+	)
 
 	err := run(
-		fx.StartTimeout(10*time.Millisecond),
+		fx.StartTimeout(200*time.Millisecond),
 		fx.Invoke(func(lc fx.Lifecycle) {
 			lc.Append(fx.Hook{
-				OnStart: func(context.Context) error { return nil },
+				OnStart: func(context.Context) error { started.Store(true); return nil },
 				OnStop:  func(context.Context) error { stops.Add(1); return nil },
 			})
 			lc.Append(fx.StartHook(func() { <-release }))
@@ -81,5 +84,6 @@ func TestRunStopsNothingAfterAStartTimeout(t *testing.T) {
 	)
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.True(t, started.Load(), "the first hook started before the timeout")
 	assert.Zero(t, stops.Load(), "a hook that started is not stopped under a hook still starting")
 }
