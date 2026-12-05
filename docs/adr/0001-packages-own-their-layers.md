@@ -8,6 +8,7 @@ This is a convention, not an invariant:
 
 - A package starts with `<package>.go`.
 - `service.go` and `errors.go` are expected eventually, and each is created only once it has content. No empty placeholder files.
+- `validation.go` is created once a package has validation (see [ADR 0002](0002-validate-with-go-playground-validator.md)).
 - A test file mirrors its source file's name (`fio.go` and `fio_test.go`).
 
 ## Splitting a file
@@ -16,7 +17,7 @@ Any file that grows too big, `<package>.go` included, becomes a directory of the
 
 ## Pure domain
 
-Domain types carry no serialization: no struct tags, no `MarshalJSON`/`UnmarshalJSON`, no `encoding/json` import. Transport formats stay out of the domain. Where serialization lives is not decided here.
+Domain types carry no serialization: no serialization struct tags (`json`, `yaml`, `db` and similar), no `MarshalJSON`/`UnmarshalJSON`, no `encoding/json` import. `validate` tags are allowed, as described in [ADR 0002](0002-validate-with-go-playground-validator.md). Transport formats stay out of the domain. Where serialization lives is not decided here.
 
 ## Considered Options
 
