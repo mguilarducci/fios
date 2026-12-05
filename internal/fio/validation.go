@@ -30,9 +30,9 @@ var (
 	// tags maps each custom tag name to the function that checks it.
 	tags = map[string]validator.Func{
 		"notblank":  validators.NotBlank,
-		"priority":  isValidPriority,
-		"status":    isValidStatus,
-		"phase":     isValidPhase,
+		"priority":  isValid[Priority],
+		"status":    isValid[Status],
+		"phase":     isValid[Phase],
 		"in_status": isPhaseInStatus,
 	}
 
@@ -56,28 +56,12 @@ func newValidator() *validator.Validate {
 	return v
 }
 
-// isValidPriority checks the priority tag: the field is a Priority that
-// [Priority.IsValid] accepts.
-func isValidPriority(fl validator.FieldLevel) bool {
-	p, ok := fl.Field().Interface().(Priority)
+// isValid checks a tag that delegates to a domain type's IsValid: the field is
+// a T that IsValid accepts.
+func isValid[T interface{ IsValid() bool }](fl validator.FieldLevel) bool {
+	v, ok := fl.Field().Interface().(T)
 
-	return ok && p.IsValid()
-}
-
-// isValidStatus checks the status tag: the field is a Status that
-// [Status.IsValid] accepts.
-func isValidStatus(fl validator.FieldLevel) bool {
-	s, ok := fl.Field().Interface().(Status)
-
-	return ok && s.IsValid()
-}
-
-// isValidPhase checks the phase tag: the field is a Phase that
-// [Phase.IsValid] accepts.
-func isValidPhase(fl validator.FieldLevel) bool {
-	p, ok := fl.Field().Interface().(Phase)
-
-	return ok && p.IsValid()
+	return ok && v.IsValid()
 }
 
 // isPhaseInStatus checks the in_status tag: the field is a Phase that belongs,

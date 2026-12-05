@@ -83,16 +83,16 @@ func TestValidate(t *testing.T) {
 			tt.mutate(&f)
 
 			err := f.Validate()
-			if tt.wantErr == nil {
-				assert.NoError(t, err)
 
-				return
+			switch {
+			case tt.wantErr == nil:
+				require.NoError(t, err)
+			case tt.notWantErr == nil:
+				require.ErrorIs(t, err, tt.wantErr)
+			default:
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.NotErrorIs(t, err, tt.notWantErr)
 			}
-
-			require.ErrorIs(t, err, tt.wantErr)
-			// With no notWantErr this checks errors.Is(err, nil), which is
-			// false for the non-nil err above, so it always passes.
-			assert.NotErrorIs(t, err, tt.notWantErr)
 		})
 	}
 }

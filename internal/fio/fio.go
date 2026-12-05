@@ -87,14 +87,10 @@ func (s Status) IsValid() bool {
 	}
 }
 
-// IsValid reports whether the Phase is one of the defined Phases.
+// IsValid reports whether the Phase is one of the defined Phases, that is,
+// whether it belongs to a Status.
 func (p Phase) IsValid() bool {
-	switch p {
-	case PhaseBacklog, PhaseTodo, PhaseInProgress, PhaseReview, PhaseDone, PhaseCanceled:
-		return true
-	default:
-		return false
-	}
+	return p.Status() != ""
 }
 
 // Status returns the Status the Phase belongs to: backlog, todo, in_progress
