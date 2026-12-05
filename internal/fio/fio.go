@@ -1,12 +1,6 @@
 // Package fio defines the Fio domain type.
 package fio
 
-import (
-	"encoding/json"
-
-	"github.com/mguilarducci/fios/internal/profile"
-)
-
 type (
 	// ID is a UUID in text form.
 	ID string
@@ -22,15 +16,17 @@ type (
 
 	// Fio is a timeline of activities.
 	Fio struct {
-		ID          ID           `json:"id"`
-		Number      int          `json:"number"`
-		Title       string       `json:"title"`
-		Body        string       `json:"body"`
-		Priority    Priority     `json:"priority"`
-		Status      Status       `json:"status"`
-		Phase       Phase        `json:"phase"`
-		AuthorID    profile.ID   `json:"author_id"`
-		AssigneeIDs []profile.ID `json:"assignee_ids"`
+		ID       ID
+		Number   int
+		Title    string
+		Body     string
+		Priority Priority
+		Status   Status
+		Phase    Phase
+
+		// AuthorID identifies the Author: an opaque identifier, currently a
+		// UUID in text form.
+		AuthorID string
 	}
 )
 
@@ -69,20 +65,4 @@ func (id ID) String() string {
 // IsEmpty reports whether the ID is unset.
 func (id ID) IsEmpty() bool {
 	return id == EmptyID
-}
-
-// MarshalJSON encodes the Fio, writing assignee_ids as [] rather than null
-// when there are no assignees.
-//
-//nolint:gocritic // hugeParam: a value receiver is required, or json.Marshal of a Fio value skips this method.
-func (f Fio) MarshalJSON() ([]byte, error) {
-	type plain Fio
-
-	p := plain(f)
-	if p.AssigneeIDs == nil {
-		p.AssigneeIDs = []profile.ID{}
-	}
-
-	//nolint:wrapcheck // encoding/json already wraps MarshalJSON errors with the type name.
-	return json.Marshal(p)
 }
