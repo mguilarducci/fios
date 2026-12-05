@@ -18,7 +18,7 @@ const (
 func validFio() fio.Fio {
 	return fio.Fio{
 		ID:       fio.ID(someID),
-		Number:   1,
+		Number:   7,
 		Title:    "Write the first rule",
 		Body:     "Start with the ID.",
 		Priority: fio.PriorityMedium,
