@@ -150,9 +150,6 @@ linters:
 
     misspell:
       locale: US
-      # "cancelled" is a domain value (Fio phase), kept on purpose.
-      ignore-rules:
-        - cancelled
 
     nolintlint:
       require-explanation: true

@@ -48,7 +48,7 @@ const (
 	PriorityLow    Priority = "low"
 	PriorityNone   Priority = "none"
 
-	// Statuses. A Fio is closed exactly when its phase is done or cancelled.
+	// Statuses. A Fio is closed exactly when its phase is done or canceled.
 
 	StatusOpen   Status = "open"
 	StatusClosed Status = "closed"
@@ -60,7 +60,7 @@ const (
 	PhaseInProgress Phase = "in_progress"
 	PhaseReview     Phase = "review"
 	PhaseDone       Phase = "done"
-	PhaseCancelled  Phase = "cancelled"
+	PhaseCanceled   Phase = "canceled"
 )
 
 func (id ID) String() string {

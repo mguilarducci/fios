@@ -183,7 +183,7 @@ func TestFioUnmarshalJSON(t *testing.T) {
 				"body": "",
 				"priority": "none",
 				"status": "closed",
-				"phase": "cancelled",
+				"phase": "canceled",
 				"author_id": "0193b5a2-8d1f-7e2b-a04c-3b7d9f1e5a62",
 				"assignee_ids": []
 			}`,
@@ -193,7 +193,7 @@ func TestFioUnmarshalJSON(t *testing.T) {
 				Title:       someTitle,
 				Priority:    fio.PriorityNone,
 				Status:      fio.StatusClosed,
-				Phase:       fio.PhaseCancelled,
+				Phase:       fio.PhaseCanceled,
 				AuthorID:    someAuthorID,
 				AssigneeIDs: []profile.ID{},
 			},
