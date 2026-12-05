@@ -20,7 +20,7 @@ type (
 		Number   int    `validate:"gte=1"`
 		Title    string `validate:"notblank"`
 		Body     string
-		Priority Priority
+		Priority Priority `validate:"priority"`
 		Status   Status
 		Phase    Phase
 
@@ -65,4 +65,14 @@ func (id ID) String() string {
 // IsEmpty reports whether the ID is unset.
 func (id ID) IsEmpty() bool {
 	return id == EmptyID
+}
+
+// IsValid reports whether the Priority is one of the defined Priorities.
+func (p Priority) IsValid() bool {
+	switch p {
+	case PriorityUrgent, PriorityHigh, PriorityMedium, PriorityLow, PriorityNone:
+		return true
+	default:
+		return false
+	}
 }

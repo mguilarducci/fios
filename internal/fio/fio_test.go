@@ -10,6 +10,9 @@ import (
 
 const (
 	someID = "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51"
+
+	// unknownValue is not a value of any Fio enum type.
+	unknownValue = "bogus"
 )
 
 func TestIDString(t *testing.T) {
@@ -50,6 +53,33 @@ func TestIDIsEmpty(t *testing.T) {
 			t.Parallel()
 
 			assert.Equal(t, tt.want, tt.id.IsEmpty())
+		})
+	}
+}
+
+func TestPriorityIsValid(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		priority fio.Priority
+		want     bool
+	}{
+		{name: "urgent", priority: fio.PriorityUrgent, want: true},
+		{name: "high", priority: fio.PriorityHigh, want: true},
+		{name: "medium", priority: fio.PriorityMedium, want: true},
+		{name: "low", priority: fio.PriorityLow, want: true},
+		{name: "none", priority: fio.PriorityNone, want: true},
+		{name: "empty string", priority: "", want: false},
+		{name: "unknown", priority: unknownValue, want: false},
+		{name: "wrong case", priority: "High", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, tt.priority.IsValid())
 		})
 	}
 }
