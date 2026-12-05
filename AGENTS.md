@@ -14,6 +14,29 @@ The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`,
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created lazily. See `docs/agents/domain.md`.
 
+## Commands
+
+All tooling is pinned in `mise.toml` and run through mise tasks (`mise-tasks/` holds the scripted ones). `mise install` installs the tools and the lefthook git hooks.
+
+- `mise run test`: tests with `-race -shuffle=on` via gotestsum (same flags as CI)
+- Single test: `go test -race -run 'TestName' ./internal/fio`
+- `mise run fmt [files]`: format with `golangci-lint fmt`
+- `mise run lint`: every read-only lint (fmt, golangci-lint, `go fix -diff`, `go mod tidy -diff`, licenses, actionlint/zizmor, gitleaks)
+- `mise run lint:<name>`: one lint, e.g. `lint:go`, `lint:gomod`
+- `mise run check`: `lint` + `lint:vuln` (govulncheck, needs network) + `test`; run before pushing
+
+Hooks: pre-commit formats staged Go files and scans for secrets; pre-push runs `check` on each pushed tip in a temporary worktree. Skip individual hook commands with `LEFTHOOK_EXCLUDE=<names>` (see README).
+
+Tool versions are duplicated between `mise.toml`, the `tool` directives in `go.mod`, and `.github/workflows/ci.yml`; CI is the source of truth, so keep them aligned when bumping.
+
 ## Code layout
 
 Before adding, moving or splitting Go code under `internal/`, read `docs/adr/0001-packages-own-their-layers.md`: it defines what a package is, which files it grows, how a big file splits, and why domain types carry no serialization.
+
+- `cmd/fios-api`: the API server entrypoint and the only place fx is used. `main` only calls `run` and exits 1 on error; `run` builds the zap logger, `serve` drives the fx lifecycle by hand (Start/Done/Stop with fx's timeouts), and `options` is the single place providers are added. `main_test.go` validates the graph with `fx.ValidateApp`. See ADR 0003 and 0004.
+- `internal/<package>`: one directory per domain area, holding all its layers (ADR 0001). Currently only `internal/fio`, the Fio domain type. Packages under `internal/` never import fx and carry no serialization tags or JSON code.
+- Validation (ADR 0002): `validate` struct tags backed by a package-private go-playground/validator instance in `validation.go`; domain tags delegate to methods on the type (no `oneof`). `Validate()` returns every broken rule joined with `errors.Join`, each mapped to an exported sentinel in `errors.go`, or `ErrInvalid` wrapping the original.
+
+## Lint-enforced rules
+
+`.golangci.yml` (forbidigo) bans: `panic`, `os.Exit` outside `main`, `fmt.Print*`/`print`, `os.Getenv`/`LookupEnv`, `http.Get`/`DefaultClient`, `log.Fatal*`, zap's Fatal/Panic/DPanic, zap globals (`zap.L`, `zap.S`, `ReplaceGlobals`), `zap.Must` and `Logger.Sugar`. Inject `*zap.Logger` and use typed fields; return errors instead of exiting.
