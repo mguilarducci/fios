@@ -19,6 +19,10 @@ var (
 	// ErrBlankTitle reports a Fio whose Title is empty or only whitespace.
 	ErrBlankTitle = errors.New("fio: blank title")
 
+	// ErrInvalidPriority reports a Fio whose Priority is not one of the
+	// defined Priorities.
+	ErrInvalidPriority = errors.New("fio: invalid priority")
+
 	// ErrEmptyAuthorID reports a Fio without an Author.
 	ErrEmptyAuthorID = errors.New("fio: empty author ID")
 )

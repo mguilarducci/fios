@@ -46,6 +46,12 @@ func TestValidate(t *testing.T) {
 		{name: "empty Title is rejected", mutate: func(f *fio.Fio) { f.Title = "" }, wantErr: fio.ErrBlankTitle},
 		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = " \t\n " }, wantErr: fio.ErrBlankTitle},
 		{name: "empty Body is accepted", mutate: func(f *fio.Fio) { f.Body = "" }},
+		{name: "Priority urgent is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityUrgent }},
+		{name: "Priority high is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityHigh }},
+		{name: "Priority low is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityLow }},
+		{name: "Priority none is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityNone }},
+		{name: "empty Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = "" }, wantErr: fio.ErrInvalidPriority},
+		{name: "unknown Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = unknownValue }, wantErr: fio.ErrInvalidPriority},
 		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, wantErr: fio.ErrEmptyAuthorID},
 	}
 
@@ -78,6 +84,7 @@ func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 		fio.ErrEmptyID,
 		fio.ErrInvalidNumber,
 		fio.ErrBlankTitle,
+		fio.ErrInvalidPriority,
 		fio.ErrEmptyAuthorID,
 	}
 
@@ -85,6 +92,7 @@ func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 		ID:       fio.EmptyID,
 		Number:   0,
 		Title:    " ",
+		Priority: unknownValue,
 		AuthorID: "",
 	}
 
