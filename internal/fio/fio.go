@@ -21,8 +21,8 @@ type (
 		Title    string `validate:"notblank"`
 		Body     string
 		Priority Priority `validate:"priority"`
-		Status   Status
-		Phase    Phase
+		Status   Status   `validate:"status"`
+		Phase    Phase    `validate:"phase,in_status=Status"`
 
 		// AuthorID identifies the Author: an opaque identifier, currently a
 		// UUID in text form.
@@ -74,5 +74,39 @@ func (p Priority) IsValid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// IsValid reports whether the Status is one of the defined Statuses.
+func (s Status) IsValid() bool {
+	switch s {
+	case StatusOpen, StatusClosed:
+		return true
+	default:
+		return false
+	}
+}
+
+// IsValid reports whether the Phase is one of the defined Phases.
+func (p Phase) IsValid() bool {
+	switch p {
+	case PhaseBacklog, PhaseTodo, PhaseInProgress, PhaseReview, PhaseDone, PhaseCanceled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Status returns the Status the Phase belongs to: backlog, todo, in_progress
+// and review belong to open; done and canceled belong to closed. An unknown
+// Phase belongs to no Status and returns the empty Status.
+func (p Phase) Status() Status {
+	switch p {
+	case PhaseBacklog, PhaseTodo, PhaseInProgress, PhaseReview:
+		return StatusOpen
+	case PhaseDone, PhaseCanceled:
+		return StatusClosed
+	default:
+		return ""
 	}
 }

@@ -11,6 +11,6 @@ _Avoid_: thread
 
 **Priority**: How urgent a Fio is: `urgent`, `high`, `medium`, `low` or `none`.
 
-**Status**: Whether a Fio is still active: `open` or `closed`. A Fio is `closed` exactly when its Phase is `done` or `canceled`.
+**Status**: Each Phase belongs to exactly one Status: `backlog`, `todo`, `in_progress` and `review` belong to `open`; `done` and `canceled` belong to `closed`.
 
 **Phase**: Where a Fio stands in its workflow: `backlog`, `todo`, `in_progress`, `review`, `done` or `canceled`. Phase complements Status rather than replacing it.

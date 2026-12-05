@@ -29,14 +29,16 @@ func validFio() fio.Fio {
 }
 
 // TestValidate breaks one rule per case, starting from validFio. A new rule
-// adds rows here.
+// adds rows here. notWantErr names an error the case must not report, so one
+// mistake produces one error.
 func TestValidate(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		mutate  func(f *fio.Fio)
-		wantErr error
+		name       string
+		mutate     func(f *fio.Fio)
+		wantErr    error
+		notWantErr error
 	}{
 		{name: "valid Fio is accepted", mutate: func(*fio.Fio) {}},
 		{name: "empty ID is rejected", mutate: func(f *fio.Fio) { f.ID = fio.EmptyID }, wantErr: fio.ErrEmptyID},
@@ -52,6 +54,24 @@ func TestValidate(t *testing.T) {
 		{name: "Priority none is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityNone }},
 		{name: "empty Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = "" }, wantErr: fio.ErrInvalidPriority},
 		{name: "unknown Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = unknownValue }, wantErr: fio.ErrInvalidPriority},
+		{name: "empty Status is rejected", mutate: func(f *fio.Fio) { f.Status = "" }, wantErr: fio.ErrInvalidStatus, notWantErr: fio.ErrPhaseNotInStatus},
+		{name: "unknown Status is rejected", mutate: func(f *fio.Fio) { f.Status = unknownValue }, wantErr: fio.ErrInvalidStatus, notWantErr: fio.ErrPhaseNotInStatus},
+		{name: "unknown Status with a closed Phase is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = unknownValue, fio.PhaseDone }, wantErr: fio.ErrInvalidStatus, notWantErr: fio.ErrPhaseNotInStatus},
+		{name: "empty Phase is rejected", mutate: func(f *fio.Fio) { f.Phase = "" }, wantErr: fio.ErrInvalidPhase, notWantErr: fio.ErrPhaseNotInStatus},
+		{name: "unknown Phase is rejected", mutate: func(f *fio.Fio) { f.Phase = unknownValue }, wantErr: fio.ErrInvalidPhase, notWantErr: fio.ErrPhaseNotInStatus},
+		{name: "unknown Phase with closed Status is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, unknownValue }, wantErr: fio.ErrInvalidPhase, notWantErr: fio.ErrPhaseNotInStatus},
+		{name: "open backlog is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseBacklog }},
+		{name: "open todo is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseTodo }},
+		{name: "open in_progress is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseInProgress }},
+		{name: "open review is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseReview }},
+		{name: "open done is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseDone }, wantErr: fio.ErrPhaseNotInStatus},
+		{name: "open canceled is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseCanceled }, wantErr: fio.ErrPhaseNotInStatus},
+		{name: "closed backlog is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseBacklog }, wantErr: fio.ErrPhaseNotInStatus},
+		{name: "closed todo is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseTodo }, wantErr: fio.ErrPhaseNotInStatus},
+		{name: "closed in_progress is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseInProgress }, wantErr: fio.ErrPhaseNotInStatus},
+		{name: "closed review is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseReview }, wantErr: fio.ErrPhaseNotInStatus},
+		{name: "closed done is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseDone }},
+		{name: "closed canceled is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseCanceled }},
 		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, wantErr: fio.ErrEmptyAuthorID},
 	}
 
@@ -69,14 +89,17 @@ func TestValidate(t *testing.T) {
 				return
 			}
 
-			assert.ErrorIs(t, err, tt.wantErr)
+			require.ErrorIs(t, err, tt.wantErr)
+			// With no notWantErr this checks errors.Is(err, nil), which is
+			// false for the non-nil err above, so it always passes.
+			assert.NotErrorIs(t, err, tt.notWantErr)
 		})
 	}
 }
 
 // TestValidateReportsOnlyKnownSentinels guards the mapping from rules to
 // sentinels: every new rule adds its sentinel to knownSentinels and breaks
-// itself in the Fio below.
+// itself in one of the Fios below.
 func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 	t.Parallel()
 
@@ -85,29 +108,53 @@ func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 		fio.ErrInvalidNumber,
 		fio.ErrBlankTitle,
 		fio.ErrInvalidPriority,
+		fio.ErrInvalidStatus,
+		fio.ErrInvalidPhase,
+		fio.ErrPhaseNotInStatus,
 		fio.ErrEmptyAuthorID,
 	}
 
-	brokenEverywhere := fio.Fio{
-		ID:       fio.EmptyID,
-		Number:   0,
-		Title:    " ",
-		Priority: unknownValue,
-		AuthorID: "",
+	// A Phase can only miss its Status when both are known, so the in_status
+	// rule breaks in a Fio of its own.
+	brokenFios := []fio.Fio{
+		{
+			ID:       fio.EmptyID,
+			Number:   0,
+			Title:    " ",
+			Priority: unknownValue,
+			Status:   unknownValue,
+			Phase:    unknownValue,
+			AuthorID: "",
+		},
+		{
+			ID:       fio.ID(someID),
+			Number:   1,
+			Title:    "Done while open",
+			Priority: fio.PriorityNone,
+			Status:   fio.StatusOpen,
+			Phase:    fio.PhaseDone,
+			AuthorID: someAuthorID,
+		},
 	}
 
-	err := brokenEverywhere.Validate()
-	require.Error(t, err)
-	require.NotErrorIs(t, err, fio.ErrInvalid)
+	var got []error
 
-	joined, ok := err.(interface{ Unwrap() []error })
-	require.True(t, ok, "Validate must join its errors")
+	for _, f := range brokenFios {
+		err := f.Validate()
+		require.Error(t, err)
+		require.NotErrorIs(t, err, fio.ErrInvalid)
 
-	for _, got := range joined.Unwrap() {
-		assert.Contains(t, knownSentinels, got)
+		joined, ok := err.(interface{ Unwrap() []error })
+		require.True(t, ok, "Validate must join its errors")
+
+		got = append(got, joined.Unwrap()...)
+	}
+
+	for _, g := range got {
+		assert.Contains(t, knownSentinels, g)
 	}
 
 	for _, want := range knownSentinels {
-		assert.ErrorIs(t, err, want)
+		assert.Contains(t, got, want)
 	}
 }

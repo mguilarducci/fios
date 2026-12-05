@@ -21,13 +21,19 @@ var (
 		{field: "Number", tag: "gte"}:        ErrInvalidNumber,
 		{field: "Title", tag: "notblank"}:    ErrBlankTitle,
 		{field: "Priority", tag: "priority"}: ErrInvalidPriority,
+		{field: "Status", tag: "status"}:     ErrInvalidStatus,
+		{field: "Phase", tag: "phase"}:       ErrInvalidPhase,
+		{field: "Phase", tag: "in_status"}:   ErrPhaseNotInStatus,
 		{field: "AuthorID", tag: "required"}: ErrEmptyAuthorID,
 	}
 
 	// tags maps each custom tag name to the function that checks it.
 	tags = map[string]validator.Func{
-		"notblank": validators.NotBlank,
-		"priority": isValidPriority,
+		"notblank":  validators.NotBlank,
+		"priority":  isValidPriority,
+		"status":    isValidStatus,
+		"phase":     isValidPhase,
+		"in_status": isPhaseInStatus,
 	}
 
 	// validate is the package's validator instance, with every tag in tags
@@ -56,6 +62,45 @@ func isValidPriority(fl validator.FieldLevel) bool {
 	p, ok := fl.Field().Interface().(Priority)
 
 	return ok && p.IsValid()
+}
+
+// isValidStatus checks the status tag: the field is a Status that
+// [Status.IsValid] accepts.
+func isValidStatus(fl validator.FieldLevel) bool {
+	s, ok := fl.Field().Interface().(Status)
+
+	return ok && s.IsValid()
+}
+
+// isValidPhase checks the phase tag: the field is a Phase that
+// [Phase.IsValid] accepts.
+func isValidPhase(fl validator.FieldLevel) bool {
+	p, ok := fl.Field().Interface().(Phase)
+
+	return ok && p.IsValid()
+}
+
+// isPhaseInStatus checks the in_status tag: the field is a Phase that belongs,
+// by [Phase.Status], to the Status in the field named by the tag's parameter.
+// It passes when that Status is unknown, since the status tag already reports
+// it.
+func isPhaseInStatus(fl validator.FieldLevel) bool {
+	p, ok := fl.Field().Interface().(Phase)
+	if !ok {
+		return false
+	}
+
+	field, _, _, found := fl.GetStructFieldOK2()
+	if !found {
+		return false
+	}
+
+	s, ok := field.Interface().(Status)
+	if !ok {
+		return false
+	}
+
+	return !s.IsValid() || p.Status() == s
 }
 
 // Validate reports every rule the Fio breaks, joined with [errors.Join], or nil

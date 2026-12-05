@@ -172,7 +172,7 @@ linters:
         # Custom validate tags registered by domain packages (ADR 0002).
         - name: struct-tag
           arguments:
-            - validate,notblank,priority
+            - validate,notblank,priority,status,phase,in_status
 
     staticcheck:
       checks:

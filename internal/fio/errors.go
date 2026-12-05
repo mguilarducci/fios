@@ -23,6 +23,18 @@ var (
 	// defined Priorities.
 	ErrInvalidPriority = errors.New("fio: invalid priority")
 
+	// ErrInvalidStatus reports a Fio whose Status is not one of the defined
+	// Statuses.
+	ErrInvalidStatus = errors.New("fio: invalid status")
+
+	// ErrInvalidPhase reports a Fio whose Phase is not one of the defined
+	// Phases.
+	ErrInvalidPhase = errors.New("fio: invalid phase")
+
+	// ErrPhaseNotInStatus reports a Fio whose Phase does not belong to its
+	// Status.
+	ErrPhaseNotInStatus = errors.New("fio: phase not in status")
+
 	// ErrEmptyAuthorID reports a Fio without an Author.
 	ErrEmptyAuthorID = errors.New("fio: empty author ID")
 )
