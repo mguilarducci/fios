@@ -7,7 +7,7 @@ Domain types are validated with `github.com/go-playground/validator/v10`. We cho
 - **Rules are `validate` tags** on the fields they protect.
 - **Generic rules use built-in tags**, such as `required` or `gte=1`.
 - **Domain rules use tags registered by the package**, and each one delegates to a method on the domain type, so the rule itself lives in the domain.
-- **No value lists in tags**: no `oneof`. A tag asks the type whether a value is one it defines, so a value list never appears in a tag: the type's `IsValid` is the one place that lists its values, and adding or renaming a value changes the constants and `IsValid`, never a tag.
+- **No value lists in tags**: no `oneof`. A tag asks the type whether a value is one it defines, so values are listed only in the domain type, in its constants and its `IsValid`, never in a tag.
 - **One rule per tag**, so a failure names exactly the rule that was broken.
 - **A rule that relates two fields** takes the other field's name as its parameter, so the relationship is visible on the field.
 - **Each package owns a private instance**, created once with `validator.WithRequiredStructEnabled()`, with its custom tags registered at that point. A failed registration panics at initialization. Tag names are lowercase snake case with no package prefix, since the instance is private.
