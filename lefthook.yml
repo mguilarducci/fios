@@ -12,9 +12,9 @@ pre-commit:
 
 pre-push:
   parallel: true
-  commands:
+  scripts:
+    # .lefthook/pre-push/secrets runs `mise run lint:secrets range <remote>`.
     secrets:
-      # {1} is the remote name (or URL) that git passes to pre-push.
-      run: mise run lint:secrets range {1}
+      runner: bash
       # Pass git's pre-push refs on stdin, so only the pushed commits are scanned.
       use_stdin: true

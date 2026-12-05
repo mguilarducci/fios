@@ -26,6 +26,8 @@ repairs the hooks.
 The secret scan uses [gitleaks](https://github.com/gitleaks/gitleaks) with
 `.gitleaks.toml`. Run `mise run lint:secrets` to scan the full history.
 Every history scan includes the changes made in merge commits.
+The pre-push scan asks the remote which branches and tags it has, and scans
+every pushed commit that they don't reach.
 
 The hooks fail when lefthook cannot be found, so a broken setup never skips
 them silently. Git clients that don't load mise into `PATH` hit this too: run
@@ -34,7 +36,7 @@ them silently. Git clients that don't load mise into `PATH` hit this too: run
 ### Skipping hooks
 
 - Skip some commands: `LEFTHOOK_EXCLUDE=secrets git commit ...`
-  (comma-separated command names from `lefthook.yml`).
+  (comma-separated command or script names from `lefthook.yml`).
 - Skip a whole hook: `git commit --no-verify` or `git push --no-verify`.
 - Personal, permanent tweaks go in `lefthook-local.yml`, which git ignores.
 
