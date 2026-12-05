@@ -18,16 +18,16 @@ repairs the hooks.
 
 [lefthook](https://lefthook.dev) runs these checks, configured in `lefthook.yml`:
 
-| Hook       | Command                                | What it checks                      |
-| ---------- | -------------------------------------- | ----------------------------------- |
-| pre-commit | `mise run lint:secrets staged`         | Secrets in the staged changes       |
-| pre-push   | `mise run lint:secrets range <remote>` | Secrets in the commits being pushed |
+| Hook       | Command                                  | What it checks                      |
+| ---------- | ---------------------------------------- | ----------------------------------- |
+| pre-commit | `mise run lint:secrets staged`           | Secrets in the staged changes       |
+| pre-push   | `mise run lint:secrets range <push-url>` | Secrets in the commits being pushed |
 
 The secret scan uses [gitleaks](https://github.com/gitleaks/gitleaks) with
 `.gitleaks.toml`. Run `mise run lint:secrets` to scan the full history.
 Every history scan includes the changes made in merge commits.
-The pre-push scan asks the remote which branches and tags it has, and scans
-every pushed commit that they don't reach.
+The pre-push scan asks the server it pushes to which branches and tags it
+has, and scans every pushed commit that they don't reach.
 
 The hooks fail when lefthook cannot be found, so a broken setup never skips
 them silently. Git clients that don't load mise into `PATH` hit this too: run
