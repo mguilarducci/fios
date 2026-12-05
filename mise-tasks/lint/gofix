@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Check that go fix has nothing to change"
+
+# Mirrors the "Check go fix has nothing to change" step of the lint job in
+# .github/workflows/ci.yml.
+
+set -euo pipefail
+
+go fix -diff ./...

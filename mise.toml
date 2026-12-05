@@ -24,3 +24,12 @@ postinstall = "lefthook install"
 [tasks.fmt]
 description = "Format Go files: the given files, or the whole tree"
 run = "golangci-lint fmt"
+
+[tasks.test]
+description = "Run the tests with race detection, in shuffled order"
+# Keep the flags aligned with the test job in .github/workflows/ci.yml
+run = "go tool gotestsum -- -race -shuffle=on ./..."
+
+[tasks.check]
+description = "Run every check: lint, lint:vuln and test"
+depends = ["lint", "lint:vuln", "test"]

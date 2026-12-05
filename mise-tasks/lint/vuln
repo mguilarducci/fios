@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Scan for known vulnerabilities with govulncheck (needs the network)"
+
+# Keep aligned with .github/workflows/govulncheck.yml. Not part of `lint`
+# because it needs the network; `check` runs it.
+
+set -euo pipefail
+
+go tool govulncheck ./...
