@@ -34,21 +34,29 @@ func run(extra ...fx.Option) error {
 	app := fx.New(options(), fx.Options(extra...))
 
 	// fx listens for SIGINT and SIGTERM only once Done is called. Calling it
-	// before Start means a signal received during start is kept and delivered
-	// once start succeeds, instead of killing the process before stop hooks
-	// and deferred cleanup run.
+	// before Start means a signal received during start is delivered once
+	// start succeeds, instead of killing the process before stop hooks and
+	// deferred cleanup run.
 	done := app.Done()
 
 	startCtx, cancelStart := context.WithTimeout(context.Background(), app.StartTimeout())
 	defer cancelStart()
 
 	if err := app.Start(startCtx); err != nil {
+		startErr := fmt.Errorf("start: %w", err)
+
+		// After a start timeout the start keeps running in fx, so nothing is
+		// stopped: stopping would tear down hooks under the one still
+		// starting. The hooks that started are left running and the process
+		// exits, which also ends signal handling.
+		if startCtx.Err() != nil {
+			return startErr
+		}
+
 		// When a start hook returns an error, fx has already stopped the hooks
-		// that had started. After a start timeout, the start may still be
-		// running, and hooks that are still starting may never be stopped.
-		// Either way, stop runs so fx releases the signal handling that Done
-		// registered; the start error stays in the result.
-		return errors.Join(fmt.Errorf("start: %w", err), stop(app))
+		// that had started, so stop only releases the signal handling that
+		// Done registered. A signal received during start is dropped.
+		return errors.Join(startErr, stop(app))
 	}
 
 	<-done

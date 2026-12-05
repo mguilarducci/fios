@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -55,4 +57,29 @@ func TestRunReturnsTheErrorOfAFailingStopHook(t *testing.T) {
 	}))
 
 	require.ErrorIs(t, err, errStop)
+}
+
+func TestRunStopsNothingAfterAStartTimeout(t *testing.T) {
+	t.Parallel()
+
+	// The hung hook ignores its context, as a stuck component would, and is
+	// released when the test ends.
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+
+	var stops atomic.Int32
+
+	err := run(
+		fx.StartTimeout(10*time.Millisecond),
+		fx.Invoke(func(lc fx.Lifecycle) {
+			lc.Append(fx.Hook{
+				OnStart: func(context.Context) error { return nil },
+				OnStop:  func(context.Context) error { stops.Add(1); return nil },
+			})
+			lc.Append(fx.StartHook(func() { <-release }))
+		}),
+	)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Zero(t, stops.Load(), "a hook that started is not stopped under a hook still starting")
 }
