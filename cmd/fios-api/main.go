@@ -40,12 +40,12 @@ func options(logger *zap.Logger) fx.Option {
 	)
 }
 
-// run logs to stderr through a production logger, builds the application
-// from the production options plus extra, then serves it. A start or stop
-// error is logged once and returned. extra is for tests only; production
-// providers go in options.
-func run(stderr io.Writer, extra ...fx.Option) error {
-	logger := newLogger(stderr)
+// run logs to out through a production logger, builds the application from
+// the production options plus extra, then serves it. A start or stop error is
+// logged once and returned. extra is for tests only; production providers go
+// in options.
+func run(out io.Writer, extra ...fx.Option) error {
+	logger := newLogger(out)
 
 	if err := serve(logger, extra...); err != nil {
 		logger.Error("fios-api failed", zap.Error(err))
@@ -58,7 +58,9 @@ func run(stderr io.Writer, extra ...fx.Option) error {
 // newLogger returns zap's production logger writing to w: JSON lines at info
 // level and above, with caller and stack traces at error level, changed to
 // ISO 8601 timestamps and no sampling. Writes go straight to w, unbuffered,
-// so the logger needs no Sync.
+// so the logger needs no Sync. zap's own internal errors (a failed write or
+// caller lookup) also go to w, as plain text: the one exception to the JSON
+// stream, kept so that such a failure is still visible.
 func newLogger(w io.Writer) *zap.Logger {
 	cfg := zap.NewProductionConfig()
 	cfg.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder

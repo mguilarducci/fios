@@ -42,17 +42,17 @@ func logLines(t *testing.T, out *bytes.Buffer) []logLine {
 	return lines
 }
 
-// levelsOf returns the levels of the lines whose message is msg.
-func levelsOf(lines []logLine, msg string) []string {
-	var levels []string
+// linesWithMsg returns the lines whose message is msg.
+func linesWithMsg(lines []logLine, msg string) []logLine {
+	var found []logLine
 
 	for _, line := range lines {
 		if line.Msg == msg {
-			levels = append(levels, line.Level)
+			found = append(found, line)
 		}
 	}
 
-	return levels
+	return found
 }
 
 // assertFailureLoggedOnce checks that every line of out is JSON and that run
@@ -61,13 +61,7 @@ func levelsOf(lines []logLine, msg string) []string {
 func assertFailureLoggedOnce(t *testing.T, out *bytes.Buffer, want error) {
 	t.Helper()
 
-	var failures []logLine
-
-	for _, line := range logLines(t, out) {
-		if line.Msg == "fios-api failed" {
-			failures = append(failures, line)
-		}
-	}
+	failures := linesWithMsg(logLines(t, out), "fios-api failed")
 
 	require.Len(t, failures, 1, "run logs its error once")
 	assert.Equal(t, "error", failures[0].Level)
@@ -127,8 +121,9 @@ func TestRunReturnsTheErrorOfAFailingStartHook(t *testing.T) {
 	require.ErrorIs(t, err, errStart)
 	assert.Equal(t, 1, stops, "the hook that started is stopped once")
 	assertFailureLoggedOnce(t, &out, errStart)
-	assert.Contains(t, levelsOf(logLines(t, &out), "OnStart hook failed"), "error",
-		"fx's own error event keeps the error level")
+	fxFailures := linesWithMsg(logLines(t, &out), "OnStart hook failed")
+	require.NotEmpty(t, fxFailures, "fx logs its own error event")
+	assert.Equal(t, "error", fxFailures[0].Level, "fx's own error event keeps the error level")
 }
 
 func TestRunReturnsTheErrorOfAFailingStopHook(t *testing.T) {

@@ -211,8 +211,9 @@ linters:
 
   exclusions:
     rules:
-      # Only command entrypoints decide when the process ends. Match the
-      # message, not the call: type-aware findings name the variable.
+      # Only command entrypoints decide when the process ends. This exempts
+      # every rule whose message contains this text (os.Exit and log.Fatal);
+      # zap's Fatal rule uses a different message, so it stays banned in main.
       - path: ^cmd/[^/]+/main\.go$
         linters:
           - forbidigo
