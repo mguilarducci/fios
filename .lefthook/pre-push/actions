@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Pre-push GitHub Actions lint: runs `mise run lint:actions` on each pushed
+# commit whose push changes a file it checks. git passes the push URL as $2
+# and the refs being pushed on stdin.
+#
+# Like .lefthook/pre-push/check, it lints the pushed commit in a temporary
+# worktree (`mise run --at`), and it is a lefthook script, not a command, so
+# it also runs when pushing a branch that isn't checked out.
+
+set -euo pipefail
+
+# The files actionlint and zizmor read.
+paths=(.github/workflows .github/actions .github/dependabot.yml .github/dependabot.yaml)
+
+# One line per pushed ref: its commit, then git log revisions; see
+# .lefthook/lib/pushed-revs.
+pushed="$(.lefthook/lib/pushed-revs "$2")"
+linted=()
+while read -r -a line; do
+  ((${#line[@]})) || continue
+  sha="${line[0]}"
+  # first-parent also shows changes made inside merge commits. Assigned first,
+  # so a git error stops the script.
+  changed="$(git log --format= --name-only --diff-merges=first-parent "${line[@]:1}" -- "${paths[@]}")"
+  if [[ -z "$changed" ]]; then
+    echo "No workflow changes pushed to $sha; skipping lint:actions"
+    continue
+  fi
+  [[ " ${linted[*]-} " == *" $sha "* ]] && continue
+  linted+=("$sha")
+  echo "Workflow changes pushed to $sha; running lint:actions"
+  mise run --at "$sha" lint:actions </dev/null
+done <<<"$pushed"

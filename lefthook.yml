@@ -28,7 +28,23 @@ pre-commit:
 
 pre-push:
   parallel: true
+  # Every pre-push job is a script under .lefthook/pre-push/: lefthook skips
+  # pre-push commands when the checked-out branch has nothing to push, even if
+  # another branch is being pushed. Scripts always run.
   scripts:
+    # .lefthook/pre-push/check runs `mise run check` on each pushed commit,
+    # without lint:actions and lint:secrets, which the scripts below run on
+    # the pushed commits only.
+    check:
+      runner: bash
+      # lefthook reads git's refs once and gives every use_stdin script its
+      # own full copy, so parallel scripts never take each other's input.
+      use_stdin: true
+    # .lefthook/pre-push/actions runs `mise run lint:actions` when the pushed
+    # commits change workflow files.
+    actions:
+      runner: bash
+      use_stdin: true
     # .lefthook/pre-push/secrets runs `mise run lint:secrets range <push-url>`.
     secrets:
       runner: bash
