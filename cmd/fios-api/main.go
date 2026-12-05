@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -41,18 +42,26 @@ func run(extra ...fx.Option) error {
 	startCtx, cancelStart := context.WithTimeout(context.Background(), app.StartTimeout())
 	defer cancelStart()
 
-	// On a failed start fx has already stopped what had started, so there is
-	// nothing left to stop.
 	if err := app.Start(startCtx); err != nil {
-		return fmt.Errorf("start: %w", err)
+		// When a start hook returns an error, fx has already stopped the hooks
+		// that had started. After a start timeout, the start may still be
+		// running, and hooks that are still starting may never be stopped.
+		// Either way, stop runs so fx releases the signal handling that Done
+		// registered; the start error stays in the result.
+		return errors.Join(fmt.Errorf("start: %w", err), stop(app))
 	}
 
 	<-done
 
-	stopCtx, cancelStop := context.WithTimeout(context.Background(), app.StopTimeout())
-	defer cancelStop()
+	return stop(app)
+}
 
-	if err := app.Stop(stopCtx); err != nil {
+// stop stops app with a context bounded by fx's stop timeout.
+func stop(app *fx.App) error {
+	ctx, cancel := context.WithTimeout(context.Background(), app.StopTimeout())
+	defer cancel()
+
+	if err := app.Stop(ctx); err != nil {
 		return fmt.Errorf("stop: %w", err)
 	}
 
