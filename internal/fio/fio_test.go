@@ -234,3 +234,65 @@ func TestFioUnmarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestFioJSONRoundTripWithoutAssignees(t *testing.T) {
+	t.Parallel()
+
+	const want = `{
+		"id": "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51",
+		"number": 8,
+		"title": "Plan the launch",
+		"body": "",
+		"priority": "none",
+		"status": "open",
+		"phase": "backlog",
+		"author_id": "0193b5a2-8d1f-7e2b-a04c-3b7d9f1e5a62",
+		"assignee_ids": []
+	}`
+
+	tests := []struct {
+		name string
+		data string
+	}{
+		{
+			name: "null assignees",
+			data: `{
+				"id": "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51",
+				"number": 8,
+				"title": "Plan the launch",
+				"body": "",
+				"priority": "none",
+				"status": "open",
+				"phase": "backlog",
+				"author_id": "0193b5a2-8d1f-7e2b-a04c-3b7d9f1e5a62",
+				"assignee_ids": null
+			}`,
+		},
+		{
+			name: "missing assignees",
+			data: `{
+				"id": "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51",
+				"number": 8,
+				"title": "Plan the launch",
+				"body": "",
+				"priority": "none",
+				"status": "open",
+				"phase": "backlog",
+				"author_id": "0193b5a2-8d1f-7e2b-a04c-3b7d9f1e5a62"
+			}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var decoded fio.Fio
+			require.NoError(t, json.Unmarshal([]byte(tt.data), &decoded))
+
+			got, err := json.Marshal(decoded)
+			require.NoError(t, err)
+			assert.JSONEq(t, want, string(got))
+		})
+	}
+}

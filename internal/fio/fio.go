@@ -3,7 +3,6 @@ package fio
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/mguilarducci/fios/internal/profile"
 )
@@ -84,10 +83,6 @@ func (f Fio) MarshalJSON() ([]byte, error) {
 		p.AssigneeIDs = []profile.ID{}
 	}
 
-	data, err := json.Marshal(p)
-	if err != nil {
-		return nil, fmt.Errorf("marshal fio: %w", err)
-	}
-
-	return data, nil
+	//nolint:wrapcheck // encoding/json already wraps MarshalJSON errors with the type name.
+	return json.Marshal(p)
 }
