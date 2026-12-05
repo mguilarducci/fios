@@ -12,9 +12,12 @@ pre-commit:
   commands:
     fmt:
       glob: "*.go"
-      # Formats and re-stages fully staged files; only checks partially
-      # staged ones, which it never rewrites.
+      # Formats fully staged files; only checks partially staged ones, which
+      # it never rewrites.
       run: mise run fmt:staged {staged_files}
+      # lefthook re-stages the files after all jobs, while unstaged changes are
+      # still hidden, so a partially staged file is staged as it already was.
+      stage_fixed: true
     gomod:
       glob:
         - go.mod

@@ -6,9 +6,9 @@
 #                                        (lefthook `setup`, before any job)
 #   mise run fmt:staged <files>          format the staged .go files
 #
-# A fully staged file is formatted and staged again, so the fix lands in the
-# commit. A partially staged file (with unstaged changes too) is never
-# rewritten: lefthook hides its unstaged changes while the jobs run and puts
+# A fully staged file is formatted, and lefthook stages it again
+# (`stage_fixed`), so the fix lands in the commit. A partially staged file
+# (with unstaged changes too) is never rewritten: lefthook hides its unstaged changes while the jobs run and puts
 # them back afterwards with a zero-context patch, which can land in the wrong
 # place once a formatter has moved lines. Its staged version is only checked,
 # and the commit fails if it is not formatted.
@@ -57,9 +57,10 @@ for file in "$@"; do
   fi
 done
 
+# lefthook re-stages the fixed files itself (stage_fixed), after every job and
+# while the unstaged changes are still hidden.
 if ((${#full[@]})); then
   golangci-lint fmt "${full[@]}"
-  git add -- "${full[@]}"
 fi
 
 status=0
@@ -67,7 +68,8 @@ for file in ${partial[@]+"${partial[@]}"}; do
   # A formatter error leaves the output empty, so the check fails closed.
   if ! cmp -s <(git show ":$file") <(git show ":$file" | golangci-lint fmt --stdin); then
     echo "$file: the staged version is not formatted, and the file also has unstaged changes." >&2
-    echo "  Run \`mise run fmt $file\`, stage the result, and commit again." >&2
+    echo "  Run \`mise run fmt $file\`, stage only the formatting changes" >&2
+    echo "  (\`git add -p $file\`), and commit again." >&2
     status=1
   fi
 done

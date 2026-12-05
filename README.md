@@ -36,7 +36,9 @@ has, and scans every pushed commit that they don't reach.
 The pre-commit hook never rewrites a partially staged Go file (one that also
 has unstaged changes). It only checks the staged version, and if that is not
 formatted the commit fails and leaves the file as it was: run
-`mise run fmt <file>`, stage the result, and commit again.
+`mise run fmt <file>`, stage only the formatting changes with
+`git add -p <file>` (so your unstaged changes stay out of the commit), and
+commit again.
 
 The hooks fail when lefthook cannot be found, so a broken setup never skips
 them silently. Git clients that don't load mise into `PATH` hit this too: run
