@@ -14,6 +14,7 @@ pre-push:
   parallel: true
   commands:
     secrets:
-      run: mise run lint:secrets range
+      # {1} is the remote name (or URL) that git passes to pre-push.
+      run: mise run lint:secrets range {1}
       # Pass git's pre-push refs on stdin, so only the pushed commits are scanned.
       use_stdin: true
