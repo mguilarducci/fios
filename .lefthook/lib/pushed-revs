@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Prints the commits a push sends, for the pre-push hooks.
+#
+# Usage: pushed-revs <push-url> < <git's pre-push refs>
+#
+# Prints one line per pushed ref that sends commits: the pushed commit, then
+# git log revision arguments that select the commits the push sends for it.
+# Deletes and refs whose commits the server already has print nothing. Fails
+# when the server can't be asked for its tips.
+#
+#   remote tip known locally       → <local> <remote>..<local>
+#   new ref / unknown remote tip   → <local> <local> --not <branch and tag tips
+#                                    the server at <push-url> has>
+#
+# The tips come from the server being pushed to (the push needs the network
+# anyway), not from refs/remotes, which can be stale or belong to another
+# remote. It must be the push URL, not the remote name: a remote with a
+# separate pushurl would otherwise answer from its fetch URL. Tips we don't
+# have locally can't be excluded, so they are skipped.
+
+set -euo pipefail
+
+push_url="${1:-}"
+if [[ -z "$push_url" ]]; then
+  echo "usage: pushed-revs <push-url> < <pre-push refs>" >&2
+  exit 2
+fi
+
+server_tips=""
+have_tips=false
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  # Deleting a remote ref pushes no commits.
+  [[ "$local_sha" =~ ^0+$ ]] && continue
+  if ! [[ "$remote_sha" =~ ^0+$ ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    revs=("$remote_sha..$local_sha")
+  else
+    if ! "$have_tips"; then
+      server_tips="$(git ls-remote --heads --tags "$push_url" | cut -f1 | sort -u |
+        git cat-file --batch-check='%(objectname) %(objecttype)' |
+        awk '$2 == "commit" { print $1 }' | tr '\n' ' ')"
+      have_tips=true
+    fi
+    read -r -a tips <<<"$server_tips"
+    revs=("$local_sha" --not ${tips[@]+"${tips[@]}"})
+  fi
+  # Skip refs that send no new commits, such as a new tag on a pushed commit.
+  # Assigned first, so a git error stops the script.
+  new="$(git rev-list -1 "${revs[@]}")"
+  [[ -n "$new" ]] || continue
+  echo "$local_sha ${revs[*]}"
+done

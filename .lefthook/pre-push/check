@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Pre-push check suite: `mise run check` (lint, lint:vuln, test) on each
+# pushed branch or tag tip. git passes the push URL as $2 and the refs being
+# pushed on stdin.
+#
+# It checks each pushed tip in a temporary worktree (`mise run --at`), not the
+# working tree, which may hold another branch or uncommitted changes. That runs
+# the pushed commit's own tasks and tests (see README.md). And
+# it is a lefthook script, not a command, so it also runs when pushing a
+# branch that isn't checked out (see .lefthook/pre-push/secrets).
+#
+# Two lints are left to the other pre-push scripts, which only look at the
+# commits being pushed: lint:secrets (the full-history scan would also fail on
+# local branches that are never pushed) and lint:actions (runs only when the
+# push changes workflow files).
+
+set -euo pipefail
+
+# One line per pushed ref: its commit, then git log revisions; see
+# .lefthook/lib/pushed-revs.
+pushed="$(.lefthook/lib/pushed-revs "$2")"
+shas="$(cut -d' ' -f1 <<<"$pushed" | sort -u)"
+while read -r sha; do
+  [[ -n "$sha" ]] || continue
+  # A commit from before this hook (a lower branch of a stack, an old tag) has
+  # no `check` task to run. The sha is a pushed commit, so a missing path is
+  # the only way this test fails.
+  if ! git cat-file -e "$sha:.lefthook/pre-push/check" 2>/dev/null; then
+    echo "$sha predates the pre-push check suite; skipping check"
+    continue
+  fi
+  echo "Running mise run check at $sha"
+  MISE_TASK_SKIP=lint:actions,lint:secrets mise run --at "$sha" check </dev/null
+done <<<"$shas"

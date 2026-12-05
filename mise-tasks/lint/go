@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Lint Go code with golangci-lint"
+
+# Mirrors the golangci-lint step of the lint job in .github/workflows/ci.yml.
+
+set -euo pipefail
+
+golangci-lint run
