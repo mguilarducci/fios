@@ -1,5 +1,3 @@
 #!/usr/bin/env bash
 #MISE description="Run every read-only lint (without the vulnerability scan)"
 #MISE depends=["lint:licenses", "lint:actions"]
-
-# The work happens in the dependencies; this task only aggregates them.
