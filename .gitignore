@@ -82,3 +82,8 @@ docs/requirements/
 .scratch/
 tmp/
 .tmp/
+
+# Local lefthook overrides (per-developer)
+lefthook-local.*
+.lefthook-local.*
+.config/lefthook-local.*
