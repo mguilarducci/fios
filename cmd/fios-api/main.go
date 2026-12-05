@@ -16,8 +16,8 @@ import (
 
 // main is the single exit point of the process: it exits with status 1 when
 // run returns an error. run has already logged that error, so main prints
-// nothing. Everything else, every deferred call included, lives in run, so
-// deferred work always runs.
+// nothing. Everything else, every deferred call included, lives in run or
+// the functions it calls, so deferred work always runs.
 func main() {
 	if err := run(os.Stderr); err != nil {
 		os.Exit(1)
