@@ -33,9 +33,10 @@ func Files() fs.FS {
 
 // Migrate applies every pending migration to the database behind pool, each
 // in its own transaction, while holding a Postgres session advisory lock, so
-// concurrent callers never apply the same migration twice. goose logs through
-// logger. It returns an error when a migration fails; the migrations applied
-// before it stay applied.
+// concurrent callers never apply the same migration twice. goose writes to
+// logger only in verbose mode, which stays off, so it is silent; a failure
+// reaches the log through the error. It returns an error when a migration
+// fails; the migrations applied before it stay applied.
 func Migrate(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 	// Closing db does not close pool.
 	db := stdlib.OpenDBFromPool(pool)
