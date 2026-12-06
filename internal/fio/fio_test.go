@@ -238,8 +238,9 @@ func joinedErrors(t *testing.T, err error) []error {
 }
 
 // TestMoveToGraph moves a Fio from every Phase, with its matching Status, to
-// every Phase. Every move is allowed, and the result carries the target Phase
-// and the Status that Phase belongs to.
+// every Phase. Every move is allowed, the result carries the target Phase and
+// the Status that Phase belongs to, and the original Fio is unchanged. A move
+// to the current Phase returns an equal Fio.
 func TestMoveToGraph(t *testing.T) {
 	t.Parallel()
 
@@ -260,103 +261,51 @@ func TestMoveToGraph(t *testing.T) {
 			t.Run(string(from.phase)+" to "+string(to.phase), func(t *testing.T) {
 				t.Parallel()
 
-				f := validFio()
-				f.Status, f.Phase = from.status, from.phase
+				original := validFio()
+				original.Status, original.Phase = from.status, from.phase
+				snapshot := original
 
 				want := validFio()
 				want.Status, want.Phase = to.status, to.phase
 
-				got, err := f.MoveTo(to.phase)
+				got, err := original.MoveTo(to.phase)
 
 				require.NoError(t, err)
 				assert.Equal(t, want, got)
+				assert.Equal(t, snapshot, original, "the original Fio must not change")
 			})
 		}
 	}
 }
 
 // TestMoveTo changes the original Fio per case, starting from validFio, and
-// moves it to phase. It wants the original with the changes in want, and the
-// original Fio unchanged.
+// moves it to phase. A valid case wants the Fio in want; an invalid case wants
+// the zero Fio and wantErr, but never notWantErr, so one
+// mistake produces one error. Every case wants the original Fio unchanged.
 func TestMoveTo(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name   string
-		mutate func(f *fio.Fio)
-		phase  fio.Phase
-		want   func(f *fio.Fio)
-	}{
-		{
-			name:   "move to the current Phase returns an equal Fio",
-			mutate: func(*fio.Fio) {},
-			phase:  fio.PhaseTodo,
-			want:   func(*fio.Fio) {},
-		},
-		{
-			name:   "move to a closed Phase closes the Fio",
-			mutate: func(*fio.Fio) {},
-			phase:  fio.PhaseDone,
-			want:   func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseDone },
-		},
-		{
-			name:   "move from a closed Phase reopens the Fio",
-			mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseCanceled },
-			phase:  fio.PhaseInProgress,
-			want:   func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseInProgress },
-		},
-		{
-			name:   "Phase that disagrees with Status in the original is fixed by the move",
-			mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseDone },
-			phase:  fio.PhaseReview,
-			want:   func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseReview },
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			original := validFio()
-			tt.mutate(&original)
-			snapshot := original
-
-			got, err := original.MoveTo(tt.phase)
-
-			require.NoError(t, err)
-			assert.Equal(t, snapshot, original, "the original Fio must not change")
-
-			want := validFio()
-			tt.mutate(&want)
-			tt.want(&want)
-			assert.Equal(t, want, got)
-		})
-	}
-}
-
-// TestMoveToRejects changes the original Fio per case, starting from validFio,
-// and moves it to phase. It wants the zero Fio and wantErr, but never
-// notWantErr, so one mistake produces one error, and the original Fio
-// unchanged.
-func TestMoveToRejects(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name       string
 		mutate     func(f *fio.Fio)
 		phase      fio.Phase
+		want       fio.Fio
 		wantErr    error
 		notWantErr error
 	}{
+		{
+			name:   "Status and Phase of the original are replaced, not checked",
+			mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseDone },
+			phase:  fio.PhaseReview,
+			want: func() fio.Fio {
+				f := validFio()
+				f.Status, f.Phase = fio.StatusOpen, fio.PhaseReview
+
+				return f
+			}(),
+		},
 		{name: "empty Phase is rejected", mutate: func(*fio.Fio) {}, phase: "", wantErr: fio.ErrInvalidPhase, notWantErr: fio.ErrInvalidStatus},
 		{name: "unknown Phase is rejected", mutate: func(*fio.Fio) {}, phase: unknownValue, wantErr: fio.ErrInvalidPhase, notWantErr: fio.ErrInvalidStatus},
-		{
-			name:       "unknown Phase from a closed Fio is rejected",
-			mutate:     func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseDone },
-			phase:      unknownValue,
-			wantErr:    fio.ErrInvalidPhase,
-			notWantErr: fio.ErrInvalidStatus,
-		},
 		{
 			name:       "unknown Phase from an original with a blank Title reports only the Phase",
 			mutate:     func(f *fio.Fio) { f.Title = " " },
@@ -379,13 +328,17 @@ func TestMoveToRejects(t *testing.T) {
 
 			got, err := original.MoveTo(tt.phase)
 
-			require.ErrorIs(t, err, tt.wantErr)
-
-			if tt.notWantErr != nil {
+			switch {
+			case tt.wantErr == nil:
+				require.NoError(t, err)
+			case tt.notWantErr == nil:
+				require.ErrorIs(t, err, tt.wantErr)
+			default:
+				require.ErrorIs(t, err, tt.wantErr)
 				require.NotErrorIs(t, err, tt.notWantErr)
 			}
 
-			assert.Equal(t, fio.Fio{}, got)
+			assert.Equal(t, tt.want, got)
 			assert.Equal(t, snapshot, original, "the original Fio must not change")
 		})
 	}

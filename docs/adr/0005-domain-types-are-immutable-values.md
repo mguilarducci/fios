@@ -5,7 +5,8 @@ Domain types are treated as immutable values. A domain operation is a method wit
 ## Conventions
 
 - **Operations return a new value**: a domain operation has a value receiver, builds a copy, and returns it. On error it returns the zero value alongside the error, so a half-built value is never used by mistake.
-- **No pointer receivers on domain types**: `recvcheck` is enabled in `.golangci.yml`, so every method of a type keeps the same kind of receiver. Domain types already use value receivers (`Validate`), so new methods follow.
+- **Value receivers, kept uniform**: value receivers are a convention. `recvcheck`, enabled in `.golangci.yml`, only keeps every method of a type on the same kind of receiver, so new methods follow the value receiver of `Validate`.
+- **hugeParam is suppressed per method**: gocritic flags a large value receiver as `hugeParam`. Each domain operation suppresses it with a `//nolint:gocritic` that cites this ADR, so the check stays on for code outside domain types, where passing by pointer may matter.
 - **Fields stay exported**: immutability is a convention, not enforced by the compiler. Writing to a field directly is discouraged but not prevented. This leaves [ADR 0001](0001-packages-own-their-layers.md)'s open question (whether outside code reads fields directly or goes through methods) open; this ADR does not settle it.
 
 ## Considered Options
