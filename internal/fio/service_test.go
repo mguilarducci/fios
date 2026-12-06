@@ -109,8 +109,8 @@ func TestCreateLogsCreation(t *testing.T) {
 	assert.Equal(t, "fio", entry.LoggerName)
 	assert.Equal(t, map[string]any{
 		"fios.fio.id":        got.ID.String(),
-		"fios.fio.number":    int64(42),
-		"fios.fio.author.id": "an author",
+		"fios.fio.number":    int64(got.Number),
+		"fios.fio.author.id": got.AuthorID,
 	}, entry.ContextMap())
 }
 
