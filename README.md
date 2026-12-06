@@ -14,6 +14,12 @@ This installs the pinned tools (Go, linters, lefthook, gitleaks) and the git
 hooks. `lefthook install` runs after every `mise install`, so running it again
 repairs the hooks.
 
+The tests need Docker running: `mise run test` (and so `mise run check` and
+the pre-push hook) first runs `mise run db`, which starts the local Postgres
+from `compose.yaml`, or reuses it when it is already running. Every worktree
+shares that one container and its `fios_postgres` volume. Stop it with
+`docker compose down`; add `--volumes` to also delete its data.
+
 ### Git hooks
 
 [lefthook](https://lefthook.dev) runs these checks, configured in `lefthook.yml`:

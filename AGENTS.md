@@ -18,8 +18,9 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created lazi
 
 All tooling is pinned in `mise.toml` and run through mise tasks (`mise-tasks/` holds the scripted ones). `mise install` installs the tools and the lefthook git hooks.
 
-- `mise run test`: tests with `-race -shuffle=on` via gotestsum (same flags as CI)
-- Single test: `go test -race -run 'TestName' ./internal/fio`
+- `mise run db`: start the local Postgres 19 from `compose.yaml` with `docker compose up --wait`, or reuse it when it is already running. The compose project name is fixed to `fios`, so every worktree (and the pre-push hook's temporary worktree) shares one container on `127.0.0.1:5432`. Needs Docker.
+- `mise run test`: tests with `-race -shuffle=on` via gotestsum (same flags as CI); depends on `db` and sets the libpq `PG*` variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`), as the CI test job does for its `postgres:19` service container
+- Single test: `go test -race -run 'TestName' ./internal/fio` (a test that needs Postgres also needs `mise run db` and the `PG*` variables from the `test` task)
 - `mise run fmt [files]`: format with `golangci-lint fmt`
 - `mise run lint`: every read-only lint (fmt, `go generate` staleness on a temp copy, golangci-lint, `go fix -diff`, `go mod tidy -diff`, licenses, actionlint/zizmor, gitleaks)
 - `go generate ./...`: regenerate `internal/api/api.gen.go` from `internal/api/openapi.yaml` (oapi-codegen, a `go tool`); commit the result, `lint:generate` fails when it is stale

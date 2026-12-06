@@ -19,6 +19,29 @@ jobs:
     permissions:
       contents: read
       id-token: write # Codecov OIDC upload
+    # The same Postgres as compose.yaml, which `mise run test` starts locally.
+    # Keep the image, the credentials and the PG* variables aligned with it
+    # and with the `test` task in mise.toml.
+    services:
+      postgres:
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        # Checks over TCP for the same reason as the healthcheck in
+        # compose.yaml. The runner waits for the service to be healthy before
+        # the first step.
+        options: >-
+          --health-cmd "pg_isready --host=127.0.0.1 --username=postgres"
+          --health-interval 1s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
