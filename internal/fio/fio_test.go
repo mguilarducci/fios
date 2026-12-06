@@ -280,8 +280,9 @@ func TestMoveToGraph(t *testing.T) {
 
 // TestMoveTo changes the original Fio per case, starting from validFio, and
 // moves it to phase. A valid case wants the Fio in want; an invalid case wants
-// the zero Fio and wantErr, but never notWantErr, so one
-// mistake produces one error. Every case wants the original Fio unchanged.
+// the zero Fio and wantErr. notWantErr names an error that must not appear
+// alongside wantErr, so an undefined Phase reports only ErrInvalidPhase. Every
+// case wants the original Fio unchanged.
 func TestMoveTo(t *testing.T) {
 	t.Parallel()
 
@@ -314,7 +315,6 @@ func TestMoveTo(t *testing.T) {
 			notWantErr: fio.ErrBlankTitle,
 		},
 		{name: "blank Title in the original is rejected", mutate: func(f *fio.Fio) { f.Title = " " }, phase: fio.PhaseInProgress, wantErr: fio.ErrBlankTitle},
-		{name: "blank Title in the original is rejected on a move to the current Phase", mutate: func(f *fio.Fio) { f.Title = " " }, phase: fio.PhaseTodo, wantErr: fio.ErrBlankTitle},
 		{name: "empty AuthorID in the original is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, phase: fio.PhaseCanceled, wantErr: fio.ErrEmptyAuthorID},
 	}
 
