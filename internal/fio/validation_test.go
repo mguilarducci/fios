@@ -46,7 +46,7 @@ func TestValidate(t *testing.T) {
 		{name: "Number zero is rejected", mutate: func(f *fio.Fio) { f.Number = 0 }, wantErr: fio.ErrInvalidNumber},
 		{name: "negative Number is rejected", mutate: func(f *fio.Fio) { f.Number = -1 }, wantErr: fio.ErrInvalidNumber},
 		{name: "empty Title is rejected", mutate: func(f *fio.Fio) { f.Title = "" }, wantErr: fio.ErrBlankTitle},
-		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = " \t\n " }, wantErr: fio.ErrBlankTitle},
+		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = whitespace }, wantErr: fio.ErrBlankTitle},
 		{name: "empty Body is accepted", mutate: func(f *fio.Fio) { f.Body = "" }},
 		{name: "Priority urgent is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityUrgent }},
 		{name: "Priority high is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityHigh }},
