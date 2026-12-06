@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -62,27 +63,36 @@ func numbered(_ context.Context, build func(number int) (fio.Fio, error)) (fio.F
 	return build(42)
 }
 
-// newServer returns the package's Echo over the real fio.Service and store.
+// newServer returns the package's Echo over the real fio.Service and store,
+// logging nowhere.
 func newServer(t *testing.T, store fio.Store) *echo.Echo {
 	t.Helper()
 
 	logger := zerolog.Nop()
 
-	e, err := api.New(fio.NewService(&logger, store))
+	e, err := api.New(slog.New(zerolog.NewSlogHandler(logger)), fio.NewService(&logger, store))
 	require.NoError(t, err)
 
 	return e
+}
+
+// newFiosRequest returns a POST /api/v1/fios request with the given JSON
+// body.
+func newFiosRequest(t *testing.T, body string) *http.Request {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/fios", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+
+	return req
 }
 
 // serveFios serves POST /api/v1/fios with the given JSON body on e.
 func serveFios(t *testing.T, e *echo.Echo, body string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/fios", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-
 	rec := httptest.NewRecorder()
-	e.ServeHTTP(rec, req)
+	e.ServeHTTP(rec, newFiosRequest(t, body))
 
 	return rec
 }
