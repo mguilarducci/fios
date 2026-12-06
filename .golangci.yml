@@ -131,7 +131,7 @@ linters:
         # nolint directive; every other use stays banned.
         - pattern: ^zerolog\.(SetGlobalLevel|DisableSampling|TimeFieldFormat|TimestampFunc|TimestampFieldName|LevelFieldName|Level(Trace|Debug|Info|Warn|Error|Fatal|Panic)Value|LevelFieldMarshalFunc|MessageFieldName|ErrorFieldName|CallerFieldName|CallerSkipFrameCount|CallerMarshalFunc|ErrorStackFieldName|ErrorStackMarshaler|ErrorMarshalFunc|InterfaceMarshalFunc|DurationFieldFormat|DurationFieldUnit|DurationFieldInteger|ErrorHandler|FatalExitFunc|DefaultContextLogger|LevelColors|FormattedLevels|TriggerLevelWriterBufferReuseLimit|FloatingPointPrecision)$
           pkg: ^github\.com/rs/zerolog$
-          msg: configure the logger in the logging package; zerolog's globals stay at their defaults
+          msg: zerolog's globals stay at their defaults; only run sets TimeFieldFormat (ADR 0004)
         - pattern: ^zerolog\.Logger\.UpdateContext$
           pkg: ^github\.com/rs/zerolog$
           msg: derive a child logger with With() instead of mutating one in place

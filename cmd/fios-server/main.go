@@ -22,8 +22,6 @@ func main() {
 }
 
 // run logs to out and serves until the process receives SIGINT or SIGTERM.
-// It first sets zerolog's time field format to RFC 3339 with nanoseconds, the
-// only zerolog global the project sets.
 func run(out io.Writer) {
 	zerolog.TimeFieldFormat = time.RFC3339Nano //nolint:forbidigo // the one zerolog global, set once at startup (ADR 0004).
 
