@@ -1,0 +1,148 @@
+package migrations_test
+
+import (
+	"context"
+	"log/slog"
+	"testing"
+	"uuid"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/mguilarducci/fios/internal/fio"
+	"github.com/mguilarducci/fios/internal/migrations"
+	"github.com/mguilarducci/fios/internal/migrations/migrationstest"
+)
+
+// discard returns the slog logger the tests pass to Migrate.
+func discard() *slog.Logger {
+	return slog.New(zerolog.NewSlogHandler(zerolog.Nop()))
+}
+
+// revertAll reverts every migration applied to the database behind pool.
+func revertAll(ctx context.Context, t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	db := stdlib.OpenDBFromPool(pool)
+
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.Files(), goose.WithSlog(discard()))
+	require.NoError(t, err)
+
+	_, err = provider.DownTo(ctx, 0)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+}
+
+// tableExists reports whether the table name exists in the database behind
+// pool.
+func tableExists(ctx context.Context, t *testing.T, pool *pgxpool.Pool, name string) bool {
+	t.Helper()
+
+	var exists bool
+	err := pool.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", name).Scan(&exists)
+	require.NoError(t, err)
+
+	return exists
+}
+
+func TestMigrateAppliesRevertsAndReappliesEveryMigration(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	pool := migrationstest.NewPool(t)
+
+	revertAll(ctx, t, pool)
+	assert.False(t, tableExists(ctx, t, pool, "fio"), "fio after revert")
+	assert.False(t, tableExists(ctx, t, pool, "fio_number"), "fio_number after revert")
+
+	require.NoError(t, migrations.Migrate(ctx, pool, discard()))
+	assert.True(t, tableExists(ctx, t, pool, "fio"), "fio after reapply")
+	assert.True(t, tableExists(ctx, t, pool, "fio_number"), "fio_number after reapply")
+}
+
+func TestMigrateTwiceIsANoOp(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	pool := migrationstest.NewPool(t)
+
+	_, err := pool.Exec(ctx, "INSERT INTO fio_number (last) VALUES (7)")
+	require.NoError(t, err)
+
+	require.NoError(t, migrations.Migrate(ctx, pool, discard()))
+
+	var last int64
+	require.NoError(t, pool.QueryRow(ctx, "SELECT last FROM fio_number").Scan(&last))
+	assert.Equal(t, int64(7), last, "data survives a second Migrate")
+}
+
+func TestMigrateFailsAndLeavesNoPartialMigration(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	pool := migrationstest.NewPool(t)
+
+	revertAll(ctx, t, pool)
+
+	// Makes the last statement of the first migration fail.
+	_, err := pool.Exec(ctx, "CREATE TABLE fio_number (taken boolean)")
+	require.NoError(t, err)
+
+	require.Error(t, migrations.Migrate(ctx, pool, discard()))
+	assert.False(t, tableExists(ctx, t, pool, "fio"), "fio is rolled back with the failed migration")
+}
+
+func TestGeneratedStatusAgreesWithPhase(t *testing.T) {
+	t.Parallel()
+
+	phases := []fio.Phase{
+		fio.PhaseBacklog,
+		fio.PhaseTodo,
+		fio.PhaseInProgress,
+		fio.PhaseReview,
+		fio.PhaseDone,
+		fio.PhaseCanceled,
+	}
+
+	ctx := t.Context()
+	pool := migrationstest.NewPool(t)
+
+	for i, phase := range phases {
+		var status fio.Status
+
+		err := pool.QueryRow(ctx, `
+			INSERT INTO fio (id, number, title, body, priority, phase, author_id)
+			VALUES ($1, $2, 'Title', '', 'none', $3, $4)
+			RETURNING status`,
+			uuid.New(), i+1, phase, uuid.New(),
+		).Scan(&status)
+		require.NoError(t, err, "insert in phase %s", phase)
+		assert.Equal(t, phase.Status(), status, "status of phase %s", phase)
+	}
+}
+
+func TestStatusCannotBeWrittenDirectly(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	pool := migrationstest.NewPool(t)
+
+	_, err := pool.Exec(ctx, `
+		INSERT INTO fio (id, number, title, body, priority, phase, status, author_id)
+		VALUES ($1, 1, 'Title', '', 'none', 'done', 'open', $2)`,
+		uuid.New(), uuid.New())
+	require.Error(t, err, "insert with status")
+
+	_, err = pool.Exec(ctx, `
+		INSERT INTO fio (id, number, title, body, priority, phase, author_id)
+		VALUES ($1, 1, 'Title', '', 'none', 'done', $2)`,
+		uuid.New(), uuid.New())
+	require.NoError(t, err)
+
+	_, err = pool.Exec(ctx, "UPDATE fio SET status = 'open'")
+	require.Error(t, err, "update of status")
+}
