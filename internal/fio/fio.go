@@ -1,4 +1,4 @@
-// Package fio defines the Fio domain type.
+// Package fio defines the Fio domain type and the service that creates Fios.
 package fio
 
 type (

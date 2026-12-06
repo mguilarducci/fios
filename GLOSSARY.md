@@ -3,6 +3,8 @@
 **Fio**: A thread that holds activities in order, like a timeline.
 _Avoid_: thread
 
+**Number**: The sequential number that identifies a Fio to people, like a pull request number. Every new Fio gets the next one. Today all Fios share one sequence.
+
 **Profile**: A person who can author or be assigned to a Fio.
 
 **Author**: The Profile who created a Fio. Every Fio has exactly one.

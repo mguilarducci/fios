@@ -14,6 +14,8 @@ const (
 
 	// unknownValue is not a value of any Fio enum type.
 	unknownValue = "bogus"
+
+	whitespace = " \t\n "
 )
 
 func TestIDString(t *testing.T) {
@@ -189,7 +191,7 @@ func TestNew(t *testing.T) {
 		{name: "Number zero is rejected", mutate: func(f *fio.Fio) { f.Number = 0 }, wantErrs: []error{fio.ErrInvalidNumber}},
 		{name: "negative Number is rejected", mutate: func(f *fio.Fio) { f.Number = -1 }, wantErrs: []error{fio.ErrInvalidNumber}},
 		{name: "empty Title is rejected", mutate: func(f *fio.Fio) { f.Title = "" }, wantErrs: []error{fio.ErrBlankTitle}},
-		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = " \t\n " }, wantErrs: []error{fio.ErrBlankTitle}},
+		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = whitespace }, wantErrs: []error{fio.ErrBlankTitle}},
 		{name: "empty Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = "" }, wantErrs: []error{fio.ErrInvalidPriority}},
 		{name: "unknown Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = unknownValue }, wantErrs: []error{fio.ErrInvalidPriority}},
 		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, wantErrs: []error{fio.ErrEmptyAuthorID}},
@@ -232,7 +234,7 @@ func joinedErrors(t *testing.T, err error) []error {
 	}
 
 	joined, ok := err.(interface{ Unwrap() []error })
-	require.True(t, ok, "New must join its errors")
+	require.True(t, ok, "errors must be joined with errors.Join")
 
 	return joined.Unwrap()
 }
