@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -60,11 +61,19 @@ func run(out io.Writer) error {
 // serve connects to the database named by the standard PG* environment
 // variables, applies the migrations and serves the API on address until the
 // process receives SIGINT or SIGTERM. Echo then drains in-flight requests
-// before serve closes the pool and returns.
+// before serve closes the pool and returns. A signal that interrupts startup
+// is an orderly stop, not a failure.
 func serve(logger *zerolog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	return start(ctx, stop, logger)
+}
+
+// start builds the server and serves until ctx is done. Once Echo has
+// drained, it calls stop, so that a second signal kills the process while
+// the pool closes.
+func start(ctx context.Context, stop context.CancelFunc, logger *zerolog.Logger) error {
 	slogger := slog.New(zerolog.NewSlogHandler(*logger))
 
 	// An empty connection string makes pgx read the PG* variables itself.
@@ -77,12 +86,12 @@ func serve(logger *zerolog.Logger) error {
 
 	err = ping(ctx, pool)
 	if err != nil {
-		return err
+		return stopped(ctx, err)
 	}
 
 	err = migrations.Migrate(ctx, pool, slogger)
 	if err != nil {
-		return fmt.Errorf("migrate the database: %w", err)
+		return stopped(ctx, fmt.Errorf("migrate the database: %w", err))
 	}
 
 	e, err := api.New(slogger, fio.NewService(logger, postgres.NewStore(pool)))
@@ -91,11 +100,23 @@ func serve(logger *zerolog.Logger) error {
 	}
 
 	err = echo.StartConfig{Address: address, HideBanner: true}.Start(ctx, e)
+	stop()
+
 	if err != nil {
-		return fmt.Errorf("serve the API: %w", err)
+		return stopped(ctx, fmt.Errorf("serve the API: %w", err))
 	}
 
 	return nil
+}
+
+// stopped returns nil when err only reports that a signal canceled ctx
+// during startup, and err otherwise.
+func stopped(ctx context.Context, err error) error {
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return nil
+	}
+
+	return err
 }
 
 // ping checks that the database answers within pingTimeout.
