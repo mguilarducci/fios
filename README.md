@@ -56,7 +56,9 @@ trust prompt (mise trusts it because the main checkout is trusted), even for
 a branch you never checked out. Before pushing someone else's commits that
 you haven't read, skip those jobs: `LEFTHOOK_EXCLUDE=check,actions git push ...`.
 
-`mise run lint` runs every read-only lint. `mise run lint:vuln` (govulncheck)
+`mise run lint` runs every lint. All are read-only except `lint:generate`,
+which runs `go generate ./...` and fails when that changes any file, leaving
+the regenerated code in place for review. `mise run lint:vuln` (govulncheck)
 needs the network, so only `mise run check` runs it, with `lint` and
 `mise run test`.
 

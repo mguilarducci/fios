@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Check that generated code is up to date with go generate"
+
+# Keep aligned with the "Check generated code is up to date" step of the lint
+# job in .github/workflows/ci.yml.
+#
+# go generate rewrites the generated files in place, so this check compares
+# a snapshot of the working tree (tracked and untracked files, through a
+# throwaway index) from before and after it. Unrelated uncommitted changes do
+# not fail it; stale generated code does, and is left regenerated for review.
+
+set -euo pipefail
+
+snapshot() {
+  local index
+  index="$(mktemp)"
+  cp "$(git rev-parse --git-path index)" "$index"
+  GIT_INDEX_FILE="$index" git add --all
+  GIT_INDEX_FILE="$index" git write-tree
+  rm -f "$index"
+}
+
+before="$(snapshot)"
+go generate ./...
+after="$(snapshot)"
+
+if [[ "$before" != "$after" ]]; then
+  echo "Generated code was stale; go generate changed:" >&2
+  git diff --stat "$before" "$after" >&2
+  exit 1
+fi

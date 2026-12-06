@@ -100,6 +100,19 @@ jobs:
       - name: Check go fix has nothing to change
         run: go fix -diff ./...
 
+      # Keep aligned with the `lint:generate` task in mise-tasks/lint/generate.
+      # The checkout is clean, so any change go generate makes means the
+      # committed generated code is stale.
+      - name: Check generated code is up to date
+        run: |
+          go generate ./...
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "Generated code is stale; run go generate ./... and commit the result" >&2
+            git status --short >&2
+            git diff >&2
+            exit 1
+          fi
+
   # Fails when a package compiled into the binary, direct or transitive, has
   # a license outside the allowlist. To exempt a misdetected module, add
   # `--ignore <module>` with a comment giving the reason and a link to its

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
+package: api
+generate:
+  echo5-server: true
+  strict-server: true
+  embedded-spec: true
+  models: true
+output: api.gen.go
+output-options:
+  # Go names use initialisms: AuthorID, not AuthorId.
+  name-normalizer: ToCamelCaseWithInitialisms
+  type-mapping:
+    string:
+      formats:
+        # The standard library's UUID, the type the domain uses.
+        uuid:
+          type: uuid.UUID
+          import: uuid

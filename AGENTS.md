@@ -21,7 +21,8 @@ All tooling is pinned in `mise.toml` and run through mise tasks (`mise-tasks/` h
 - `mise run test`: tests with `-race -shuffle=on` via gotestsum (same flags as CI)
 - Single test: `go test -race -run 'TestName' ./internal/fio`
 - `mise run fmt [files]`: format with `golangci-lint fmt`
-- `mise run lint`: every read-only lint (fmt, golangci-lint, `go fix -diff`, `go mod tidy -diff`, licenses, actionlint/zizmor, gitleaks)
+- `mise run lint`: every lint (fmt, `go generate` staleness, golangci-lint, `go fix -diff`, `go mod tidy -diff`, licenses, actionlint/zizmor, gitleaks)
+- `go generate ./...`: regenerate `internal/api/api.gen.go` from `internal/api/openapi.yaml` (oapi-codegen, a `go tool`); commit the result, `lint:generate` fails when it is stale
 - `mise run lint:<name>`: one lint, e.g. `lint:go`, `lint:gomod`
 - `mise run check`: `lint` + `lint:vuln` (govulncheck, needs network) + `test`; run before pushing
 
@@ -34,7 +35,8 @@ Tool versions are duplicated between `mise.toml`, the `tool` directives in `go.m
 Before adding, moving or splitting Go code under `internal/`, read `docs/adr/0001-packages-own-their-layers.md`: it defines what a package is, which files it grows, how a big file splits, and why domain types carry no serialization.
 
 - `cmd/fios-server`: the API server entrypoint, wired by hand with no dependency injection framework (ADR 0003). `main` only calls `run`; `run` builds the zap logger, derives a context from `signal.NotifyContext` (SIGINT, SIGTERM) and, until the HTTP server lands, logs a start line, waits for that context and logs a stop line. Once `run` can fail, it logs the error once and `main` exits 1. Constructors are called and dependencies passed here. The command has no tests. See ADR 0003 and 0004.
-- `internal/<package>`: one directory per domain area, holding all its layers (ADR 0001). Currently only `internal/fio`, the Fio domain type. Packages under `internal/` carry no serialization tags or JSON code.
+- `internal/<package>`: one directory per domain area, holding all its layers (ADR 0001). Currently `internal/fio`, the Fio domain type and service. Domain packages carry no serialization tags or JSON code.
+- `internal/api`: the HTTP transport (ADR 0006). `openapi.yaml` (OpenAPI 3.0.3) is the contract; `api.gen.go` is generated from it (Echo v5 strict server, models, embedded spec) and committed, never edited. `api.go` holds `New`, which returns the configured Echo; handlers live in one file per domain area (`fio.go`), only translate between generated types and the domain service, and return errors instead of writing them. Tests are black-box through `New`, `httptest` and `ServeHTTP`, with the real service over a fake store.
 - Domain operations (ADR 0005): methods with value receivers that return a new value (or the zero value and an error) and never mutate the receiver, such as `Fio.MoveTo`. Fields stay exported.
 - Validation (ADR 0002): `validate` struct tags backed by a package-private go-playground/validator instance in `validation.go`; domain tags delegate to methods on the type (no `oneof`). `Validate()` returns every broken rule joined with `errors.Join`, each mapped to an exported sentinel in `errors.go`, or `ErrInvalid` wrapping the original. Every sentinel is an `ErrValidation`, so `errors.Is(err, ErrValidation)` recognizes any validation failure.
 
