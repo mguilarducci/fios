@@ -2,11 +2,13 @@ package migrations_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -97,6 +99,15 @@ func TestConcurrentMigratesApplyEachMigrationOnce(t *testing.T) {
 	// they all read the same version and apply the first migration together.
 	block, err := pool.Begin(ctx)
 	require.NoError(t, err)
+
+	// A failure before the Rollback below would leave block holding a
+	// connection, and closing the pool would then wait forever. Cleanups run
+	// last in, first out, so this one runs before the pool closes.
+	t.Cleanup(func() {
+		if rbErr := block.Rollback(context.WithoutCancel(ctx)); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			t.Errorf("roll back the version table lock: %v", rbErr)
+		}
+	})
 	_, err = block.Exec(ctx, "LOCK TABLE goose_db_version IN ACCESS EXCLUSIVE MODE")
 	require.NoError(t, err)
 
@@ -114,6 +125,13 @@ func TestConcurrentMigratesApplyEachMigrationOnce(t *testing.T) {
 	}
 
 	assert.True(t, tableExists(ctx, t, pool, "fio"), "fio after concurrent migrates")
+
+	rows, err := pool.Query(ctx, "SELECT version_id FROM goose_db_version GROUP BY version_id HAVING count(*) > 1")
+	require.NoError(t, err)
+
+	twice, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	require.NoError(t, err)
+	assert.Empty(t, twice, "versions applied more than once")
 }
 
 // waitForLockWaiter waits until a session waits for a lock in the database
