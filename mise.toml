@@ -8,7 +8,8 @@ shellcheck = 'latest'
 "go:golang.org/x/vuln/cmd/govulncheck" = 'v1.10.0'
 # Keep aligned with the `tool` directive in go.mod, which CI uses via `go tool gotestsum`
 "go:gotest.tools/gotestsum" = 'v1.13.0'
-# Keep aligned with the `tool` directive in go.mod, which CI uses via `go tool actionlint`
+# Keep aligned with the `actionlint` job in .github/workflows/ci.yml, which runs it
+# with `go run ...@version` in its own module graph (see the comment there)
 "go:github.com/rhysd/actionlint/cmd/actionlint" = 'v1.7.12'
 # CI pins zizmor in the `zizmor` job of .github/workflows/ci.yml; keep aligned
 zizmor = '1.33.1'

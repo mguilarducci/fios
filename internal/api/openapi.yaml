@@ -1,0 +1,111 @@
+openapi: 3.0.3
+info:
+  title: fios API
+  version: 1.0.0
+  description: Create and follow Fios, timelines of activities.
+paths:
+  /api/v1/fios:
+    post:
+      operationId: createFio
+      summary: Create a Fio
+      description: Creates a Fio, open in backlog, with the next Number.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFioRequest"
+      responses:
+        "201":
+          description: The created Fio.
+          headers:
+            Location:
+              description: The path of the created Fio, /api/v1/fios/{id}.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fio"
+components:
+  schemas:
+    CreateFioRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - priority
+        - author_id
+      properties:
+        title:
+          type: string
+          minLength: 1
+        body:
+          type: string
+          description: The Fio's body. Absent means empty.
+        priority:
+          $ref: "#/components/schemas/Priority"
+        author_id:
+          type: string
+          format: uuid
+          description: >-
+            The Author's ID. Temporary: once authentication exists, the Author
+            is the authenticated person and this field goes away.
+    Fio:
+      type: object
+      required:
+        - id
+        - number
+        - title
+        - body
+        - priority
+        - status
+        - phase
+        - author_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          minimum: 1
+          description: The sequential number that identifies the Fio to people.
+        title:
+          type: string
+        body:
+          type: string
+        priority:
+          $ref: "#/components/schemas/Priority"
+        status:
+          $ref: "#/components/schemas/Status"
+        phase:
+          $ref: "#/components/schemas/Phase"
+        author_id:
+          type: string
+          format: uuid
+    Priority:
+      type: string
+      description: How urgent a Fio is.
+      enum:
+        - urgent
+        - high
+        - medium
+        - low
+        - none
+    Status:
+      type: string
+      description: Whether a Fio is still active.
+      enum:
+        - open
+        - closed
+    Phase:
+      type: string
+      description: Where a Fio stands in its workflow.
+      enum:
+        - backlog
+        - todo
+        - in_progress
+        - review
+        - done
+        - canceled
