@@ -7,6 +7,8 @@ package api
 import (
 	"fmt"
 
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 	echomiddleware "github.com/oapi-codegen/echo-v5-middleware"
@@ -41,6 +43,15 @@ func New(fios *fio.Service) (*echo.Echo, error) {
 	e.Use(echomiddleware.OapiRequestValidatorWithOptions(spec, &echomiddleware.Options{
 		DoNotValidateServers: true,
 		Skipper:              unrouted,
+		Options: openapi3filter.Options{
+			// kin-openapi validates no "uuid" format unless told to; without
+			// this, a malformed UUID passes validation and fails binding with
+			// a generic 400. Scoped to this validator, not registered globally.
+			SchemaValidationOptions: []openapi3.SchemaValidationOption{
+				openapi3.WithStringFormatValidator("uuid",
+					openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForUUIDOfRFC9562)),
+			},
+		},
 	}))
 	RegisterHandlers(e, NewStrictHandler(server{fios: fios}, nil))
 
@@ -49,8 +60,9 @@ func New(fios *fio.Service) (*echo.Echo, error) {
 
 // unrouted reports whether Echo's router found no route for the request. The
 // validator skips such requests so that the router's own handlers answer them:
-// 404, or 405 with the Allow header RFC 9110 requires, which the validator's
-// 405 lacks. Both routers are built from the same OpenAPI document.
+// 404, 405 with the Allow header RFC 9110 requires (the validator's 405 lacks
+// it), or, for OPTIONS on a known path, Echo's default 204 with Allow. Both
+// routers are built from the same OpenAPI document.
 func unrouted(c *echo.Context) bool {
 	switch c.RouteInfo().Name {
 	case echo.NotFoundRouteName, echo.MethodNotAllowedRouteName:

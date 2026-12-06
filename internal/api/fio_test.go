@@ -168,6 +168,9 @@ func TestCreateFio_RejectsRequestsOutsideTheContract(t *testing.T) {
 	tests := []struct {
 		name string
 		body string
+		// wantDetail, when set, is part of the problem's detail: a contract
+		// violation describes what broke in the request.
+		wantDetail string
 	}{
 		{
 			name: "missing title",
@@ -190,12 +193,14 @@ func TestCreateFio_RejectsRequestsOutsideTheContract(t *testing.T) {
 			body: `{"title": "a title", "priority": "high"}`,
 		},
 		{
-			name: "author_id not a UUID",
-			body: `{"title": "a title", "priority": "high", "author_id": "not-a-uuid"}`,
+			name:       "author_id not a UUID",
+			body:       `{"title": "a title", "priority": "high", "author_id": "not-a-uuid"}`,
+			wantDetail: `"/author_id": string doesn't match the format "uuid"`,
 		},
 		{
-			name: "unknown field",
-			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "color": "red"}`,
+			name:       "unknown field",
+			body:       `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "color": "red"}`,
+			wantDetail: `"color"`,
 		},
 		{
 			name: "server-decided number",
@@ -224,7 +229,8 @@ func TestCreateFio_RejectsRequestsOutsideTheContract(t *testing.T) {
 
 			rec := postFios(t, tt.body)
 
-			decodeProblem(t, rec, http.StatusBadRequest)
+			got := decodeProblem(t, rec, http.StatusBadRequest)
+			assert.Contains(t, got.Detail, tt.wantDetail)
 		})
 	}
 }
@@ -274,15 +280,6 @@ func TestServer_AnswersOptionsWithTheAllowedMethods(t *testing.T) {
 
 	assert.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 	assert.Equal(t, "OPTIONS, POST", rec.Header().Get("Allow"))
-}
-
-func TestCreateFio_ContractViolationNamesTheBrokenRule(t *testing.T) {
-	t.Parallel()
-
-	rec := postFios(t, `{"title": "a title", "priority": "high", "author_id": "`+authorID+`", "color": "red"}`)
-
-	got := decodeProblem(t, rec, http.StatusBadRequest)
-	assert.Contains(t, got.Detail, `"color"`)
 }
 
 func TestCreateFio_BlankTitleIsAGenericBadRequest(t *testing.T) {

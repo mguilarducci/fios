@@ -37,8 +37,8 @@ components:
     BadRequest:
       description: >-
         The request breaks the contract or a domain rule. A contract violation
-        names the broken schema rule in detail; a domain-rule violation does
-        not disclose which rule broke.
+        describes in detail what broke in the request; a domain-rule violation
+        does not say which rule broke.
       content:
         application/problem+json:
           schema:
