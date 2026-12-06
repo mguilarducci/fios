@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	// someIDText is the canonical text of a valid, non-zero ID.
+	// someIDText is the canonical text of a valid, non-empty ID.
 	someIDText = "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51"
 
 	// unknownValue is not a value of any Fio enum type.
@@ -33,7 +33,7 @@ func TestIDString(t *testing.T) {
 		id   fio.ID
 		want string
 	}{
-		{name: "zero", id: fio.ID{}, want: "00000000-0000-0000-0000-000000000000"},
+		{name: "empty", id: fio.ID{}, want: "00000000-0000-0000-0000-000000000000"},
 		{name: "uuid", id: someID(), want: someIDText},
 	}
 
@@ -54,7 +54,7 @@ func TestIDIsEmpty(t *testing.T) {
 		id   fio.ID
 		want bool
 	}{
-		{name: "zero", id: fio.ID{}, want: true},
+		{name: "empty", id: fio.ID{}, want: true},
 		{name: "uuid", id: someID(), want: false},
 	}
 

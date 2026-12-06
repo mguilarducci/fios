@@ -6,8 +6,9 @@ import (
 )
 
 type (
-	// ID identifies a Fio: a UUID. The zero ID is unset. ID has no text or
-	// JSON marshaling (ADR 0001); other layers convert with uuid.UUID(id).
+	// ID identifies a Fio: a UUID. The zero value is the empty ID. ID has no
+	// text or JSON marshaling (ADR 0001); other layers convert with
+	// uuid.UUID(id).
 	ID uuid.UUID
 
 	// Priority is how urgent a Fio is.
@@ -113,7 +114,7 @@ func (id ID) String() string {
 	return uuid.UUID(id).String()
 }
 
-// IsEmpty reports whether the ID is unset, that is, the zero ID.
+// IsEmpty reports whether the ID is empty, that is, the zero value.
 func (id ID) IsEmpty() bool {
 	return id == ID{}
 }

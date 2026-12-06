@@ -69,6 +69,7 @@ func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 
 	for _, f := range []fio.Fio{first, second} {
 		id := uuid.UUID(f.ID)
+		// The version is the high nibble of octet 6 (RFC 9562, Section 4.2).
 		assert.Equal(t, byte(7), id[6]>>4, "ID %s must be a UUID version 7", f.ID)
 	}
 
