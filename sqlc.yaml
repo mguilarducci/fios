@@ -1,0 +1,33 @@
+# sqlc configuration: generates the Postgres adapter's data access code from
+# the migrations (the schema; sqlc ignores goose's Down sections) and the
+# adapter's queries. Regenerate with `mise run generate:sqlc`; `mise run
+# lint:sqlc` fails when the committed code is stale or edited by hand.
+#
+# Everything stays on sqlc's defaults except what the domain needs: the
+# overrides make the generated code use the domain types directly, and
+# omit_unused_structs keeps sqlc from emitting its own types for the enums
+# that the overrides already map.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/migrations
+    queries: internal/fio/postgres/queries
+    gen:
+      go:
+        package: sqlc
+        out: internal/fio/postgres/internal/sqlc
+        sql_package: pgx/v5
+        omit_unused_structs: true
+        overrides:
+          - db_type: uuid
+            go_type: uuid.UUID
+          - column: fio.id
+            go_type: github.com/mguilarducci/fios/internal/fio.ID
+          - column: fio.number
+            go_type: int
+          - column: fio.priority
+            go_type: github.com/mguilarducci/fios/internal/fio.Priority
+          - column: fio.phase
+            go_type: github.com/mguilarducci/fios/internal/fio.Phase
+          - column: fio.status
+            go_type: github.com/mguilarducci/fios/internal/fio.Status

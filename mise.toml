@@ -26,6 +26,11 @@ postinstall = "lefthook install"
 description = "Format Go files: the given files, or the whole tree"
 run = "golangci-lint fmt"
 
+[tasks."generate:sqlc"]
+description = "Regenerate the sqlc data access code from sqlc.yaml"
+# sqlc is a `tool` directive in go.mod, the version lint:sqlc and CI use too.
+run = "go tool sqlc generate"
+
 [tasks.db]
 description = "Start the local Postgres shared by every worktree, or reuse it"
 # See compose.yaml. Two worktrees creating the container at the same moment

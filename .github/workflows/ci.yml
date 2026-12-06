@@ -122,6 +122,10 @@ jobs:
       - name: Check go generate has nothing to change
         run: mise-tasks/lint/generate
 
+      # The same script as the `lint:sqlc` mise task.
+      - name: Check the sqlc-generated code matches the SQL
+        run: mise-tasks/lint/sqlc
+
   # Fails when a package compiled into the binary, direct or transitive, has
   # a license outside the allowlist. To exempt a misdetected module, add
   # `--ignore <module>` with a comment giving the reason and a link to its
