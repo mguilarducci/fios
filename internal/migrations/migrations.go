@@ -23,8 +23,10 @@ import (
 //go:embed *.sql
 var files embed.FS //nolint:grouper // gofumpt ungroups a lone declaration.
 
-// Files returns the migration files: one goose SQL file per migration,
-// numbered 00001_ upward, each with an Up and a Down section.
+// Files returns the embedded migration files, for the test helper and for
+// tooling; application code applies them with [Migrate]. There is one goose
+// SQL file per migration, numbered 00001_ upward, each with an Up and a Down
+// section.
 func Files() fs.FS {
 	return files
 }

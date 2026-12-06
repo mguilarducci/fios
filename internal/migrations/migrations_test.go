@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -78,6 +79,60 @@ func TestMigrateTwiceIsANoOp(t *testing.T) {
 	var last int64
 	require.NoError(t, pool.QueryRow(ctx, "SELECT last FROM fio_number").Scan(&last))
 	assert.Equal(t, int64(7), last, "data survives a second Migrate")
+}
+
+func TestConcurrentMigratesApplyEachMigrationOnce(t *testing.T) {
+	t.Parallel()
+
+	const callers = 2
+
+	ctx := t.Context()
+	pool := migrationstest.NewPool(t)
+
+	revertAll(ctx, t, pool)
+
+	// Holding goose's version table stops every caller that gets that far,
+	// so the callers contend for the migrations at the same moment instead
+	// of whenever their goroutines happen to run. Without the advisory lock,
+	// they all read the same version and apply the first migration together.
+	block, err := pool.Begin(ctx)
+	require.NoError(t, err)
+	_, err = block.Exec(ctx, "LOCK TABLE goose_db_version IN ACCESS EXCLUSIVE MODE")
+	require.NoError(t, err)
+
+	errs := make(chan error, callers)
+
+	for range callers {
+		go func() { errs <- migrations.Migrate(ctx, pool, discard()) }()
+	}
+
+	waitForLockWaiter(ctx, t, pool)
+	require.NoError(t, block.Rollback(ctx))
+
+	for range callers {
+		require.NoError(t, <-errs)
+	}
+
+	assert.True(t, tableExists(ctx, t, pool, "fio"), "fio after concurrent migrates")
+}
+
+// waitForLockWaiter waits until a session waits for a lock in the database
+// behind pool, then gives the other callers time to reach theirs.
+func waitForLockWaiter(ctx context.Context, t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	require.Eventually(t, func() bool {
+		var waiting bool
+		err := pool.QueryRow(ctx, `
+			SELECT EXISTS (
+			  SELECT 1 FROM pg_locks
+			  WHERE NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+			)`).Scan(&waiting)
+
+		return err == nil && waiting
+	}, 10*time.Second, 10*time.Millisecond)
+
+	time.Sleep(200 * time.Millisecond)
 }
 
 func TestMigrateFailsAndLeavesNoPartialMigration(t *testing.T) {
