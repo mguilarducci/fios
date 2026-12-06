@@ -236,3 +236,110 @@ func joinedErrors(t *testing.T, err error) []error {
 
 	return joined.Unwrap()
 }
+
+// TestMoveToGraph moves a Fio from every Phase, with its matching Status, to
+// every Phase. Every move is allowed, the result carries the target Phase and
+// the Status that Phase belongs to, and the original Fio is unchanged. A move
+// to the current Phase returns an equal Fio.
+func TestMoveToGraph(t *testing.T) {
+	t.Parallel()
+
+	phases := []struct {
+		phase  fio.Phase
+		status fio.Status
+	}{
+		{phase: fio.PhaseBacklog, status: fio.StatusOpen},
+		{phase: fio.PhaseTodo, status: fio.StatusOpen},
+		{phase: fio.PhaseInProgress, status: fio.StatusOpen},
+		{phase: fio.PhaseReview, status: fio.StatusOpen},
+		{phase: fio.PhaseDone, status: fio.StatusClosed},
+		{phase: fio.PhaseCanceled, status: fio.StatusClosed},
+	}
+
+	for _, from := range phases {
+		for _, to := range phases {
+			t.Run(string(from.phase)+" to "+string(to.phase), func(t *testing.T) {
+				t.Parallel()
+
+				original := validFio()
+				original.Status, original.Phase = from.status, from.phase
+				snapshot := original
+
+				want := validFio()
+				want.Status, want.Phase = to.status, to.phase
+
+				got, err := original.MoveTo(to.phase)
+
+				require.NoError(t, err)
+				assert.Equal(t, want, got)
+				assert.Equal(t, snapshot, original, "the original Fio must not change")
+			})
+		}
+	}
+}
+
+// TestMoveTo changes the original Fio per case, starting from validFio, and
+// moves it to phase. A valid case wants the Fio in want; an invalid case wants
+// the zero Fio and wantErr. notWantErr names an error that must not appear
+// alongside wantErr, so an undefined Phase reports only ErrInvalidPhase. Every
+// case wants the original Fio unchanged.
+func TestMoveTo(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		mutate     func(f *fio.Fio)
+		phase      fio.Phase
+		want       fio.Fio
+		wantErr    error
+		notWantErr error
+	}{
+		{
+			name:   "Status and Phase of the original are replaced, not checked",
+			mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusOpen, fio.PhaseDone },
+			phase:  fio.PhaseReview,
+			want: func() fio.Fio {
+				f := validFio()
+				f.Status, f.Phase = fio.StatusOpen, fio.PhaseReview
+
+				return f
+			}(),
+		},
+		{name: "empty Phase is rejected", mutate: func(*fio.Fio) {}, phase: "", wantErr: fio.ErrInvalidPhase, notWantErr: fio.ErrInvalidStatus},
+		{name: "unknown Phase is rejected", mutate: func(*fio.Fio) {}, phase: unknownValue, wantErr: fio.ErrInvalidPhase, notWantErr: fio.ErrInvalidStatus},
+		{
+			name:       "unknown Phase from an original with a blank Title reports only the Phase",
+			mutate:     func(f *fio.Fio) { f.Title = " " },
+			phase:      unknownValue,
+			wantErr:    fio.ErrInvalidPhase,
+			notWantErr: fio.ErrBlankTitle,
+		},
+		{name: "blank Title in the original is rejected", mutate: func(f *fio.Fio) { f.Title = " " }, phase: fio.PhaseInProgress, wantErr: fio.ErrBlankTitle},
+		{name: "empty AuthorID in the original is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, phase: fio.PhaseCanceled, wantErr: fio.ErrEmptyAuthorID},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			original := validFio()
+			tt.mutate(&original)
+			snapshot := original
+
+			got, err := original.MoveTo(tt.phase)
+
+			switch {
+			case tt.wantErr == nil:
+				require.NoError(t, err)
+			case tt.notWantErr == nil:
+				require.ErrorIs(t, err, tt.wantErr)
+			default:
+				require.ErrorIs(t, err, tt.wantErr)
+				require.NotErrorIs(t, err, tt.notWantErr)
+			}
+
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, snapshot, original, "the original Fio must not change")
+		})
+	}
+}

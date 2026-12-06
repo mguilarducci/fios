@@ -81,6 +81,31 @@ func New(id ID, number int, title, body string, priority Priority, authorID stri
 	return f, nil
 }
 
+// MoveTo returns a copy of the Fio in Phase p, with the Status p belongs to.
+// Any Phase may move to any other, including the current one, which yields an
+// equal Fio. The receiver never changes.
+//
+// If p is not a defined Phase, MoveTo returns only [ErrInvalidPhase]. Otherwise
+// the copy must pass [Fio.Validate], so a move never returns an invalid Fio:
+// a receiver that breaks a rule fails with that rule's sentinel. Status and
+// Phase are the exception, since the move replaces both. On error, MoveTo
+// returns the zero Fio.
+//
+//nolint:gocritic // hugeParam: ADR 0005 makes domain operations take a value receiver and return a copy.
+func (f Fio) MoveTo(p Phase) (Fio, error) {
+	if !p.IsValid() {
+		return Fio{}, ErrInvalidPhase
+	}
+
+	f.Phase, f.Status = p, p.Status()
+
+	if err := f.Validate(); err != nil {
+		return Fio{}, err
+	}
+
+	return f, nil
+}
+
 func (id ID) String() string {
 	return string(id)
 }

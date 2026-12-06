@@ -35,6 +35,7 @@ Before adding, moving or splitting Go code under `internal/`, read `docs/adr/000
 
 - `cmd/fios-api`: the API server entrypoint and the only place fx is used. `main` only calls `run` and exits 1 on error; `run` builds the zap logger, `serve` drives the fx lifecycle by hand (Start/Done/Stop with fx's timeouts), and `options` is the single place providers are added. `main_test.go` validates the graph with `fx.ValidateApp`. See ADR 0003 and 0004.
 - `internal/<package>`: one directory per domain area, holding all its layers (ADR 0001). Currently only `internal/fio`, the Fio domain type. Packages under `internal/` never import fx and carry no serialization tags or JSON code.
+- Domain operations (ADR 0005): methods with value receivers that return a new value (or the zero value and an error) and never mutate the receiver, such as `Fio.MoveTo`. Fields stay exported.
 - Validation (ADR 0002): `validate` struct tags backed by a package-private go-playground/validator instance in `validation.go`; domain tags delegate to methods on the type (no `oneof`). `Validate()` returns every broken rule joined with `errors.Join`, each mapped to an exported sentinel in `errors.go`, or `ErrInvalid` wrapping the original.
 
 ## Lint-enforced rules
