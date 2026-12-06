@@ -1,9 +1,15 @@
 // Package fio defines the Fio domain type and the service that creates Fios.
 package fio
 
+import (
+	"uuid"
+)
+
 type (
-	// ID is a UUID in text form.
-	ID string
+	// ID identifies a Fio: a UUID. The zero value is the empty ID. ID has no
+	// text or JSON marshaling (ADR 0001); other layers convert with
+	// uuid.UUID(id).
+	ID uuid.UUID
 
 	// Priority is how urgent a Fio is.
 	Priority string
@@ -32,9 +38,6 @@ type (
 
 // Values of the Fio types.
 const (
-	// EmptyID is an unset ID.
-	EmptyID ID = ""
-
 	// Priorities, from most to least urgent.
 
 	PriorityUrgent Priority = "urgent"
@@ -106,13 +109,14 @@ func (f Fio) MoveTo(p Phase) (Fio, error) {
 	return f, nil
 }
 
+// String returns the ID in the canonical lowercase hex-and-dash UUID form.
 func (id ID) String() string {
-	return string(id)
+	return uuid.UUID(id).String()
 }
 
-// IsEmpty reports whether the ID is unset.
+// IsEmpty reports whether the ID is empty, that is, the zero value.
 func (id ID) IsEmpty() bool {
-	return id == EmptyID
+	return id == ID{}
 }
 
 // IsValid reports whether the Priority is one of the defined Priorities.

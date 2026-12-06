@@ -37,7 +37,7 @@ func NewService(logger *zap.Logger, numberer Numberer) *Service {
 // the caller. On success, it logs "fio created" with the Fio's ID, Number and
 // AuthorID, never its Title or Body.
 func (s *Service) Create(ctx context.Context, title, body string, priority Priority, authorID string) (Fio, error) {
-	id := ID(uuid.NewV7().String())
+	id := ID(uuid.NewV7())
 
 	number, err := s.numberer.NextNumber(ctx)
 	if err != nil {

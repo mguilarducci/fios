@@ -2,6 +2,7 @@ package fio_test
 
 import (
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -10,13 +11,19 @@ import (
 )
 
 const (
-	someID = "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51"
+	// someIDText is the canonical text of a valid, non-empty ID.
+	someIDText = "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51"
 
 	// unknownValue is not a value of any Fio enum type.
 	unknownValue = "bogus"
 
 	whitespace = " \t\n "
 )
+
+// someID returns the ID whose canonical text is someIDText.
+func someID() fio.ID {
+	return fio.ID(uuid.MustParse(someIDText))
+}
 
 func TestIDString(t *testing.T) {
 	t.Parallel()
@@ -26,8 +33,8 @@ func TestIDString(t *testing.T) {
 		id   fio.ID
 		want string
 	}{
-		{name: "empty", id: fio.EmptyID, want: ""},
-		{name: "uuid", id: fio.ID(someID), want: someID},
+		{name: "empty", id: fio.ID{}, want: "00000000-0000-0000-0000-000000000000"},
+		{name: "uuid", id: someID(), want: someIDText},
 	}
 
 	for _, tt := range tests {
@@ -47,8 +54,8 @@ func TestIDIsEmpty(t *testing.T) {
 		id   fio.ID
 		want bool
 	}{
-		{name: "empty", id: fio.EmptyID, want: true},
-		{name: "uuid", id: fio.ID(someID), want: false},
+		{name: "empty", id: fio.ID{}, want: true},
+		{name: "uuid", id: someID(), want: false},
 	}
 
 	for _, tt := range tests {
@@ -187,7 +194,7 @@ func TestNew(t *testing.T) {
 		{name: "empty Body is accepted", mutate: func(f *fio.Fio) { f.Body = "" }},
 		{name: "Title and Body are kept untrimmed", mutate: func(f *fio.Fio) { f.Title, f.Body = "  padded title\n", "\tpadded body " }},
 		{name: "Number one is accepted", mutate: func(f *fio.Fio) { f.Number = 1 }},
-		{name: "empty ID is rejected", mutate: func(f *fio.Fio) { f.ID = fio.EmptyID }, wantErrs: []error{fio.ErrEmptyID}},
+		{name: "empty ID is rejected", mutate: func(f *fio.Fio) { f.ID = fio.ID{} }, wantErrs: []error{fio.ErrEmptyID}},
 		{name: "Number zero is rejected", mutate: func(f *fio.Fio) { f.Number = 0 }, wantErrs: []error{fio.ErrInvalidNumber}},
 		{name: "negative Number is rejected", mutate: func(f *fio.Fio) { f.Number = -1 }, wantErrs: []error{fio.ErrInvalidNumber}},
 		{name: "empty Title is rejected", mutate: func(f *fio.Fio) { f.Title = "" }, wantErrs: []error{fio.ErrBlankTitle}},
@@ -198,7 +205,7 @@ func TestNew(t *testing.T) {
 		{
 			name: "every broken rule is reported",
 			mutate: func(f *fio.Fio) {
-				f.ID, f.Number, f.Title, f.Body, f.Priority, f.AuthorID = fio.EmptyID, 0, " ", "", "", ""
+				f.ID, f.Number, f.Title, f.Body, f.Priority, f.AuthorID = fio.ID{}, 0, " ", "", "", ""
 			},
 			wantErrs: []error{fio.ErrEmptyID, fio.ErrInvalidNumber, fio.ErrBlankTitle, fio.ErrInvalidPriority, fio.ErrEmptyAuthorID},
 		},
