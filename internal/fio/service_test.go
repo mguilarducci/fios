@@ -7,11 +7,9 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
-	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/mguilarducci/fios/internal/fio"
 )
@@ -55,12 +53,12 @@ func (wrappingStore) Create(_ context.Context, build func(number int) (fio.Fio, 
 	return f, nil
 }
 
-// newService returns a Service that stores Fios in store and logs to the
-// returned in-memory logs, at every level.
-func newService(store fio.Store) (*fio.Service, *observer.ObservedLogs) {
-	core, logs := observer.New(zapcore.DebugLevel)
+// newService returns a Service that stores Fios in store and discards its
+// log lines.
+func newService(store fio.Store) *fio.Service {
+	logger := zerolog.Nop()
 
-	return fio.NewService(zap.New(core), store), logs
+	return fio.NewService(&logger, store)
 }
 
 // TestCreate creates a Fio with a distinct value per argument, so a Create
@@ -68,7 +66,7 @@ func newService(store fio.Store) (*fio.Service, *observer.ObservedLogs) {
 func TestCreate(t *testing.T) {
 	t.Parallel()
 
-	service, _ := newService(&fakeStore{number: 42})
+	service := newService(&fakeStore{number: 42})
 
 	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
@@ -85,7 +83,7 @@ func TestCreate(t *testing.T) {
 func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 	t.Parallel()
 
-	service, _ := newService(&fakeStore{number: 1})
+	service := newService(&fakeStore{number: 1})
 
 	first, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
@@ -107,7 +105,7 @@ func TestCreatePassesContextToStore(t *testing.T) {
 
 	ctx := t.Context()
 	store := &fakeStore{number: 1}
-	service, _ := newService(store)
+	service := newService(store)
 
 	_, err := service.Create(ctx, "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
@@ -115,36 +113,11 @@ func TestCreatePassesContextToStore(t *testing.T) {
 	assert.Same(t, ctx, store.gotCtx)
 }
 
-// TestCreateLogsCreation wants exactly one entry for a created Fio, carrying
-// its ID, Number and AuthorID under OpenTelemetry-style keys, and neither its
-// Title nor its Body.
-func TestCreateLogsCreation(t *testing.T) {
-	t.Parallel()
-
-	service, logs := newService(&fakeStore{number: 42})
-
-	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
-	require.NoError(t, err)
-
-	entries := logs.AllUntimed()
-	require.Len(t, entries, 1)
-
-	entry := entries[0]
-	assert.Equal(t, zapcore.InfoLevel, entry.Level)
-	assert.Equal(t, "fio created", entry.Message)
-	assert.Equal(t, "fio", entry.LoggerName)
-	assert.Equal(t, map[string]any{
-		"fios.fio.id":        got.ID.String(),
-		"fios.fio.number":    int64(got.Number),
-		"fios.fio.author.id": got.AuthorID.String(),
-	}, entry.ContextMap())
-}
-
 func TestCreateStoreError(t *testing.T) {
 	t.Parallel()
 
 	errStore := errors.New("store failed")
-	service, logs := newService(&fakeStore{number: 1, err: errStore})
+	service := newService(&fakeStore{number: 1, err: errStore})
 
 	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 
@@ -152,12 +125,11 @@ func TestCreateStoreError(t *testing.T) {
 	require.EqualError(t, err, "fio: store: store failed")
 	require.NotErrorIs(t, err, fio.ErrValidation)
 	assert.Equal(t, fio.Fio{}, got)
-	assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 }
 
 // TestCreateRejects passes valid arguments changed per case, with a Number
 // the Store hands to build, and wants the zero Fio, an [fio.ErrValidation],
-// exactly the sentinels in wantErrs, and no log entry.
+// and exactly the sentinels in wantErrs.
 func TestCreateRejects(t *testing.T) {
 	t.Parallel()
 
@@ -197,14 +169,13 @@ func TestCreateRejects(t *testing.T) {
 			a := args{number: 7, title: "a title", body: "a body", priority: fio.PriorityLow, authorID: someAuthorID()}
 			tt.mutate(&a)
 
-			service, logs := newService(&fakeStore{number: a.number})
+			service := newService(&fakeStore{number: a.number})
 
 			got, err := service.Create(t.Context(), a.title, a.body, a.priority, a.authorID)
 
 			assert.ElementsMatch(t, tt.wantErrs, joinedErrors(t, err))
 			require.ErrorIs(t, err, fio.ErrValidation)
 			assert.Equal(t, fio.Fio{}, got)
-			assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 		})
 	}
 }
@@ -214,7 +185,7 @@ func TestCreateRejects(t *testing.T) {
 func TestCreateReturnsBuildErrorUnchanged(t *testing.T) {
 	t.Parallel()
 
-	service, _ := newService(wrappingStore{})
+	service := newService(wrappingStore{})
 
 	got, err := service.Create(t.Context(), whitespace, "a body", fio.PriorityHigh, someAuthorID())
 

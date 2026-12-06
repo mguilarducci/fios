@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"uuid"
 
-	"go.uber.org/zap"
+	"github.com/rs/zerolog"
 )
 
 type (
@@ -20,15 +20,18 @@ type (
 
 	// Service creates and stores Fios.
 	Service struct {
-		logger *zap.Logger
+		logger zerolog.Logger
 		store  Store
 	}
 )
 
-// NewService returns a Service that stores Fios in store and logs through
-// logger, named "fio".
-func NewService(logger *zap.Logger, store Store) *Service {
-	return &Service{logger: logger.Named("fio"), store: store}
+// NewService returns a Service that stores Fios in store and logs through a
+// child of logger with the field component "fio".
+func NewService(logger *zerolog.Logger, store Store) *Service {
+	return &Service{
+		logger: logger.With().Str("component", "fio").Logger(),
+		store:  store,
+	}
 }
 
 // Create creates and stores a Fio, open in backlog, from what a person
@@ -40,8 +43,8 @@ func NewService(logger *zap.Logger, store Store) *Service {
 // not stored. A validation error from build takes precedence over any error
 // the Store returns. Any other Store error is returned wrapped. On error, Create
 // returns the zero Fio and logs nothing: errors are handled once, by the
-// caller. On success, it logs "fio created" with the Fio's ID, Number and
-// AuthorID, never its Title or Body.
+// caller. On success, it logs "fio created", with ctx, carrying the Fio's ID,
+// Number and AuthorID, never its Title or Body.
 func (s *Service) Create(ctx context.Context, title, body string, priority Priority, authorID uuid.UUID) (Fio, error) {
 	id := ID(uuid.NewV7())
 
@@ -61,11 +64,11 @@ func (s *Service) Create(ctx context.Context, title, body string, priority Prior
 		return Fio{}, fmt.Errorf("fio: store: %w", err)
 	}
 
-	s.logger.Info("fio created",
-		zap.String("fios.fio.id", f.ID.String()),
-		zap.Int("fios.fio.number", f.Number),
-		zap.String("fios.fio.author.id", f.AuthorID.String()),
-	)
+	s.logger.Info().Ctx(ctx).
+		Str("fios.fio.id", f.ID.String()).
+		Int("fios.fio.number", f.Number).
+		Str("fios.fio.author.id", f.AuthorID.String()).
+		Msg("fio created")
 
 	return f, nil
 }
