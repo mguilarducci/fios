@@ -1,0 +1,26 @@
+# Log with zerolog
+
+The API server logs through `github.com/rs/zerolog`, which every component receives as an explicit `*zerolog.Logger` dependency. We chose one logging library so that every component logs the same way, to the same JSON stream. An earlier version of this decision used `go.uber.org/zap`, chosen for its maturity, its testing helpers and its integration with fx. fx is gone ([ADR 0003](0003-wire-dependencies-by-hand.md)), tests no longer assert log output, and the HTTP framework (Echo v5) and the database migrator speak `log/slog`, which zap only bridges through its experimental module (`go.uber.org/zap/exp`, v0.x). zerolog ships a `log/slog` handler in its main module (`zerolog.NewSlogHandler`), so libraries that need a `*slog.Logger` write to the same stream through the same logger. It is also faster: in our benchmarks (December 2026, Go 1.27.4, Apple M2, output to `io.Discard`, median of 5 runs) a message with 5 attributes costs 214 ns with zerolog against 461 ns with zap and 661 ns with `log/slog`'s JSON handler.
+
+## Conventions
+
+- **Construction**: the `logging` package builds the logger as `zerolog.New(w).Level(zerolog.InfoLevel).With().Timestamp().Logger()`: one JSON object per line, info level and above, a timestamp on every line. `run` passes standard output, where the platform collects logs the twelve-factor way. No caller, no service field, and no stack traces from the logger; the only stack traces come from Echo's panic recovery.
+- **Field names**: zerolog's defaults, `level`, `time`, `message` and `error`. `run` sets `zerolog.TimeFieldFormat` to `time.RFC3339Nano` once, before building the logger, so lines from the same second can still be ordered. It is the only zerolog global the project sets.
+- **Field keys follow OpenTelemetry attribute naming**: our own keys are lowercase and dot-namespaced as `{object}.{property}`, with snake_case words within a component, such as `fios.fio.author.id`. Application attributes are prefixed with `fios.`, and existing OpenTelemetry namespaces (such as `user.`) are never used as a prefix for our own attributes. The keys zerolog writes itself, and the keys Echo's request logger writes, stay as they are until OpenTelemetry is adopted.
+- **A `component` field per component**: a component keeps a child logger, `logger.With().Str("component", name).Logger()`, built in its constructor, such as `component: fio` for the Fio service.
+- **The logger is injected**: components take a `*zerolog.Logger` through their constructor and the command passes it. The logger is never global, and never stored in or read from a `context.Context`.
+- **Context on request paths**: log calls on a request path pass the request's context to the event (`logger.Info().Ctx(ctx)`), so a hook can read request-scoped values such as the request ID. The context carries values, never the logger.
+- **The request ID hook**, added with request IDs: the `logging` package owns the request ID context key, the function the HTTP layer uses to store the ID, and a hook that writes it from the event's context as `request_id`, the key Echo's request logger uses.
+- **The slog adapter**, added with the first such library: wherever a library requires a `*slog.Logger` (Echo, the migrator), the command passes `slog.New(zerolog.NewSlogHandler(*logger))` over the same zerolog logger.
+- **Banned calls**, enforced by forbidigo in `.golangci.yml`: the global logger package `github.com/rs/zerolog/log`; `zerolog.SetGlobalLevel`, `zerolog.DisableSampling` and zerolog's global settings (field names, level values, marshalers, time and duration formats, handlers), with the one setting of `zerolog.TimeFieldFormat` in `run` exempted by a `nolint` directive; fatal and panic events (`Logger.Fatal`, `Logger.Panic`), which exit or panic, banned in `main` too; `Logger.UpdateContext`, which mutates a logger in place; and `zerolog.Ctx` and `Logger.WithContext`, which read and store a logger in a context. `zerologlint` reports an event that is never dispatched (no `Msg` or `Send`), so no line is silently lost, and `sloglint` checks `log/slog` calls.
+- **Start and stop lines**: the server logs "fios-server started" once it has started and "fios-server stopped" once it has stopped, both at info level.
+- **A single fatal report**: an error in `run` is logged once, at error level with the error as a field, and returned. `main` exits with status 1 without printing anything.
+- **No log output tests**: a log line is not a behavior a caller observes, so no test asserts messages, levels or fields. Tests pass `zerolog.Nop()`.
+
+## Considered Options
+
+- **zap**: replaced. Its slog bridge lives in an experimental module and at 752 ns is slower than slog's own JSON handler, and the testing helpers that favored it are no longer used.
+- **`log/slog` with its default JSON handler**: rejected. Slower than zerolog, and its loosely typed key-value arguments are checked only by lint.
+- **phuslu/log**: rejected. Faster still, but far less widely used than zerolog.
+- **A logger in `context.Context`** (`zerolog.Ctx`, `hlog`): rejected. It hides a dependency that injection makes visible; only request-scoped values travel in the context.
+- **Global loggers and global settings**: rejected. They hide a dependency and let any package change every line's shape.

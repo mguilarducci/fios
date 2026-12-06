@@ -15,8 +15,8 @@ require (
 	github.com/labstack/echo/v5 v5.4.7
 	github.com/oapi-codegen/echo-v5-middleware v0.3.0
 	github.com/oapi-codegen/runtime v1.10.0
+	github.com/rs/zerolog v1.35.1
 	github.com/stretchr/testify v1.12.1
-	go.uber.org/zap v1.28.0
 )
 
 require (
@@ -51,7 +51,6 @@ require (
 	github.com/spf13/pflag v1.0.5 // indirect
 	github.com/theory/jsonpath v0.12.3 // indirect
 	go.opencensus.io v0.24.0 // indirect
-	go.uber.org/multierr v1.10.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
