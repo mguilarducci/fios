@@ -26,9 +26,18 @@ postinstall = "lefthook install"
 description = "Format Go files: the given files, or the whole tree"
 run = "golangci-lint fmt"
 
+[tasks.db]
+description = "Start the local Postgres shared by every worktree, or reuse it"
+# See compose.yaml. Two worktrees creating the container at the same moment
+# clash on its name; the loser's retry finds it and waits for it.
+run = "docker compose up --wait || docker compose up --wait"
+
 [tasks.test]
 description = "Run the tests with race detection, in shuffled order"
-# Keep the flags aligned with the test job in .github/workflows/ci.yml
+depends = ["db"]
+# Keep the flags and the PG* variables aligned with the test job in
+# .github/workflows/ci.yml.
+env = { PGHOST = "127.0.0.1", PGPORT = "5432", PGUSER = "postgres", PGPASSWORD = "postgres" }
 run = "go tool gotestsum -- -race -shuffle=on ./..."
 
 [tasks.check]
