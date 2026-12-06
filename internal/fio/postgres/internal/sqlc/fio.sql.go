@@ -51,9 +51,9 @@ RETURNING last
 // NextNumber takes the next Number of the one sequence all Fios share. The
 // counter row stays locked until the transaction ends, and a rollback
 // returns the Number.
-func (q *Queries) NextNumber(ctx context.Context) (int64, error) {
+func (q *Queries) NextNumber(ctx context.Context) (int, error) {
 	row := q.db.QueryRow(ctx, nextNumber)
-	var last int64
+	var last int
 	err := row.Scan(&last)
 	return last, err
 }

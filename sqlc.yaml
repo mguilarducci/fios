@@ -1,7 +1,8 @@
 # sqlc configuration: generates the Postgres adapter's data access code from
 # the migrations (the schema; sqlc ignores goose's Down sections) and the
-# adapter's queries. Regenerate with `mise run generate:sqlc`; `mise run
-# lint:sqlc` fails when the committed code is stale or edited by hand.
+# adapter's queries. Regenerate with `go generate ./...` (the go:generate line
+# is in internal/fio/postgres/doc.go); `mise run lint:generate` fails when the
+# committed code is stale or edited by hand.
 #
 # Everything stays on sqlc's defaults except what the domain needs: the
 # overrides make the generated code use the domain types directly, and
@@ -24,6 +25,8 @@ sql:
           - column: fio.id
             go_type: github.com/mguilarducci/fios/internal/fio.ID
           - column: fio.number
+            go_type: int
+          - column: fio_number.last
             go_type: int
           - column: fio.priority
             go_type: github.com/mguilarducci/fios/internal/fio.Priority

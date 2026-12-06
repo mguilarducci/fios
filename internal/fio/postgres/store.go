@@ -1,6 +1,3 @@
-// Package postgres stores Fios in Postgres. Its data access code is generated
-// by sqlc from the queries in the queries directory into an internal package,
-// so only this adapter runs them.
 package postgres
 
 import (
@@ -16,38 +13,33 @@ import (
 
 // Store is a [fio.Store] backed by a Postgres pool.
 type Store struct {
-	pool    *pgxpool.Pool
-	queries *sqlc.Queries
+	pool *pgxpool.Pool
 }
 
 // NewStore returns a Store that stores Fios in the database behind pool,
 // which must have every migration applied.
 func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool, queries: sqlc.New(pool)}
+	return &Store{pool: pool}
 }
 
 // Create takes the next Number of the one sequence all Fios share, runs
 // build with it and inserts the Fio build returns, all in one transaction.
-// Any error rolls the transaction back, which returns the Number, so a
-// failed create leaves no gap. build's error is returned as is; database
-// errors are wrapped.
+// Any error, build's included, rolls the transaction back, which returns the
+// Number, so a failed create leaves no gap, and comes back wrapped.
 func (s *Store) Create(ctx context.Context, build func(number int) (fio.Fio, error)) (fio.Fio, error) {
-	var (
-		f        fio.Fio
-		errBuild error
-	)
+	var f fio.Fio
 
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.queries.WithTx(tx)
+		q := sqlc.New(tx)
 
 		number, err := q.NextNumber(ctx)
 		if err != nil {
 			return fmt.Errorf("take next number: %w", err)
 		}
 
-		f, errBuild = build(int(number))
-		if errBuild != nil {
-			return errBuild
+		f, err = build(number)
+		if err != nil {
+			return err
 		}
 
 		err = q.CreateFio(ctx, sqlc.CreateFioParams{
@@ -65,13 +57,9 @@ func (s *Store) Create(ctx context.Context, build func(number int) (fio.Fio, err
 
 		return nil
 	})
-
-	switch {
-	case errBuild != nil:
-		return fio.Fio{}, errBuild
-	case err != nil:
+	if err != nil {
 		return fio.Fio{}, fmt.Errorf("postgres: %w", err)
-	default:
-		return f, nil
 	}
+
+	return f, nil
 }

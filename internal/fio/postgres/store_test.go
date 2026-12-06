@@ -51,7 +51,10 @@ func TestCreateStoresTheFio(t *testing.T) {
 	got, err := newService(pool).Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
 
+	stored := readFio(t.Context(), t, pool, got.ID)
+
 	assert.False(t, got.ID.IsEmpty())
+	assert.Equal(t, got, stored)
 	assert.Equal(t, fio.Fio{
 		ID:       got.ID,
 		Number:   1,
@@ -61,7 +64,7 @@ func TestCreateStoresTheFio(t *testing.T) {
 		Status:   fio.StatusOpen,
 		Phase:    fio.PhaseBacklog,
 		AuthorID: someAuthorID(),
-	}, readFio(t.Context(), t, pool, got.ID))
+	}, stored)
 }
 
 func TestCreateNumbersFromOneUpward(t *testing.T) {

@@ -63,8 +63,6 @@ you haven't read, skip those jobs: `LEFTHOOK_EXCLUDE=check,actions git push ...`
 
 `mise run lint` runs every read-only lint. `lint:generate` runs `go generate
 ./...` on a temporary copy of the tree and fails when that changes any file.
-`lint:sqlc` runs `go tool sqlc diff`, which fails when the committed sqlc code
-does not match what `mise run generate:sqlc` would write.
 `mise run lint:vuln` (govulncheck)
 needs the network, so only `mise run check` runs it, with `lint` and
 `mise run test`.
