@@ -183,9 +183,9 @@ func TestPhaseStatus(t *testing.T) {
 // TestNew changes the wanted Fio per case, starting from validFio moved to
 // open backlog, and passes its fields to New. validFio gives every field a
 // distinct value, so a constructor that swaps two of them is caught. A valid
-// case wants that Fio back; an invalid case wants the zero Fio and exactly the
-// sentinels in wantErrs, so a rule New fixes itself (Status and Phase) never
-// shows up.
+// case wants that Fio back; an invalid case wants the zero Fio, an
+// [fio.ErrValidation], and exactly the sentinels in wantErrs, so a rule New
+// fixes itself (Status and Phase) never shows up.
 func TestNew(t *testing.T) {
 	t.Parallel()
 
@@ -231,6 +231,8 @@ func TestNew(t *testing.T) {
 
 			if len(tt.wantErrs) > 0 {
 				want = fio.Fio{}
+
+				require.ErrorIs(t, err, fio.ErrValidation)
 			}
 
 			assert.ElementsMatch(t, tt.wantErrs, joinedErrors(t, err))
@@ -297,7 +299,7 @@ func TestMoveToGraph(t *testing.T) {
 
 // TestMoveTo changes the original Fio per case, starting from validFio, and
 // moves it to phase. A valid case wants the Fio in want; an invalid case wants
-// the zero Fio and wantErr. notWantErr names an error that must not appear
+// the zero Fio and wantErr, an [fio.ErrValidation]. notWantErr names an error that must not appear
 // alongside wantErr, so an undefined Phase reports only ErrInvalidPhase. Every
 // case wants the original Fio unchanged.
 func TestMoveTo(t *testing.T) {
@@ -350,8 +352,10 @@ func TestMoveTo(t *testing.T) {
 				require.NoError(t, err)
 			case tt.notWantErr == nil:
 				require.ErrorIs(t, err, tt.wantErr)
+				require.ErrorIs(t, err, fio.ErrValidation)
 			default:
 				require.ErrorIs(t, err, tt.wantErr)
+				require.ErrorIs(t, err, fio.ErrValidation)
 				require.NotErrorIs(t, err, tt.notWantErr)
 			}
 
