@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/mguilarducci/fios/internal/fio"
 )
@@ -160,4 +161,78 @@ func TestPhaseStatus(t *testing.T) {
 			assert.Equal(t, tt.want, tt.phase.Status())
 		})
 	}
+}
+
+// TestNew changes the wanted Fio per case, starting from validFio moved to
+// open backlog, and passes its fields to New. validFio gives every field a
+// distinct value, so a constructor that swaps two of them is caught. A valid
+// case wants that Fio back; an invalid case wants the zero Fio and exactly the
+// sentinels in wantErrs, so a rule New fixes itself (Status and Phase) never
+// shows up.
+func TestNew(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		mutate   func(f *fio.Fio)
+		wantErrs []error
+	}{
+		{name: "valid arguments are accepted", mutate: func(*fio.Fio) {}},
+		{name: "Priority urgent is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityUrgent }},
+		{name: "Priority high is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityHigh }},
+		{name: "Priority low is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityLow }},
+		{name: "Priority none is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityNone }},
+		{name: "empty Body is accepted", mutate: func(f *fio.Fio) { f.Body = "" }},
+		{name: "Title and Body are kept untrimmed", mutate: func(f *fio.Fio) { f.Title, f.Body = "  padded title\n", "\tpadded body " }},
+		{name: "Number one is accepted", mutate: func(f *fio.Fio) { f.Number = 1 }},
+		{name: "empty ID is rejected", mutate: func(f *fio.Fio) { f.ID = fio.EmptyID }, wantErrs: []error{fio.ErrEmptyID}},
+		{name: "Number zero is rejected", mutate: func(f *fio.Fio) { f.Number = 0 }, wantErrs: []error{fio.ErrInvalidNumber}},
+		{name: "negative Number is rejected", mutate: func(f *fio.Fio) { f.Number = -1 }, wantErrs: []error{fio.ErrInvalidNumber}},
+		{name: "empty Title is rejected", mutate: func(f *fio.Fio) { f.Title = "" }, wantErrs: []error{fio.ErrBlankTitle}},
+		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = " \t\n " }, wantErrs: []error{fio.ErrBlankTitle}},
+		{name: "empty Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = "" }, wantErrs: []error{fio.ErrInvalidPriority}},
+		{name: "unknown Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = unknownValue }, wantErrs: []error{fio.ErrInvalidPriority}},
+		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, wantErrs: []error{fio.ErrEmptyAuthorID}},
+		{
+			name: "every broken rule is reported",
+			mutate: func(f *fio.Fio) {
+				f.ID, f.Number, f.Title, f.Body, f.Priority, f.AuthorID = fio.EmptyID, 0, " ", "", "", ""
+			},
+			wantErrs: []error{fio.ErrEmptyID, fio.ErrInvalidNumber, fio.ErrBlankTitle, fio.ErrInvalidPriority, fio.ErrEmptyAuthorID},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			want := validFio()
+			want.Status, want.Phase = fio.StatusOpen, fio.PhaseBacklog
+			tt.mutate(&want)
+
+			got, err := fio.New(want.ID, want.Number, want.Title, want.Body, want.Priority, want.AuthorID)
+
+			if len(tt.wantErrs) > 0 {
+				want = fio.Fio{}
+			}
+
+			assert.ElementsMatch(t, tt.wantErrs, joinedErrors(t, err))
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
+// joinedErrors returns the errors joined in err, or nil when err is nil. It
+// fails the test when err does not join its errors.
+func joinedErrors(t *testing.T, err error) []error {
+	t.Helper()
+
+	if err == nil {
+		return nil
+	}
+
+	joined, ok := err.(interface{ Unwrap() []error })
+	require.True(t, ok, "New must join its errors")
+
+	return joined.Unwrap()
 }

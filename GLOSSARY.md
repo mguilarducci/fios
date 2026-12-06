@@ -13,4 +13,4 @@ _Avoid_: thread
 
 **Status**: Each Phase belongs to exactly one Status: `backlog`, `todo`, `in_progress` and `review` belong to `open`; `done` and `canceled` belong to `closed`.
 
-**Phase**: Where a Fio stands in its workflow: `backlog`, `todo`, `in_progress`, `review`, `done` or `canceled`. Phase complements Status rather than replacing it.
+**Phase**: Where a Fio stands in its workflow: `backlog`, `todo`, `in_progress`, `review`, `done` or `canceled`. Phase complements Status rather than replacing it. A new Fio starts in `backlog`.
