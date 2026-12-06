@@ -299,9 +299,9 @@ func TestMoveToGraph(t *testing.T) {
 
 // TestMoveTo changes the original Fio per case, starting from validFio, and
 // moves it to phase. A valid case wants the Fio in want; an invalid case wants
-// the zero Fio and wantErr, an [fio.ErrValidation]. notWantErr names an error that must not appear
-// alongside wantErr, so an undefined Phase reports only ErrInvalidPhase. Every
-// case wants the original Fio unchanged.
+// the zero Fio and wantErr, an [fio.ErrValidation]. notWantErr names an error
+// that must not appear alongside wantErr, so an undefined Phase reports only
+// ErrInvalidPhase. Every case wants the original Fio unchanged.
 func TestMoveTo(t *testing.T) {
 	t.Parallel()
 
@@ -350,13 +350,13 @@ func TestMoveTo(t *testing.T) {
 			switch {
 			case tt.wantErr == nil:
 				require.NoError(t, err)
-			case tt.notWantErr == nil:
-				require.ErrorIs(t, err, tt.wantErr)
-				require.ErrorIs(t, err, fio.ErrValidation)
+			case tt.notWantErr != nil:
+				require.NotErrorIs(t, err, tt.notWantErr)
+
+				fallthrough
 			default:
 				require.ErrorIs(t, err, tt.wantErr)
 				require.ErrorIs(t, err, fio.ErrValidation)
-				require.NotErrorIs(t, err, tt.notWantErr)
 			}
 
 			assert.Equal(t, tt.want, got)

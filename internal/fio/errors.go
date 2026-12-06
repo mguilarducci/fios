@@ -10,7 +10,8 @@ type validationError struct {
 	msg string
 }
 
-// Sentinel errors reported by [Fio.Validate]. Match them with [errors.Is].
+// Validation errors: [ErrValidation] and the sentinels below it, which
+// [Fio.Validate] reports. Match them with [errors.Is].
 var (
 	// ErrValidation is the common ancestor of every sentinel below:
 	// errors.Is(err, ErrValidation) holds for any of them, alone or joined,
@@ -59,7 +60,6 @@ func (e *validationError) Error() string {
 	return e.msg
 }
 
-// Unwrap returns [ErrValidation], so errors.Is matches it.
 func (*validationError) Unwrap() error {
 	return ErrValidation
 }
