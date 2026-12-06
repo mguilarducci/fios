@@ -8,6 +8,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/mguilarducci/fios/internal/fio"
 )
@@ -26,14 +29,22 @@ func (n *fakeNumberer) NextNumber(ctx context.Context) (int, error) {
 	return n.number, n.err
 }
 
+// newService returns a Service that takes Numbers from numberer and logs to
+// the returned in-memory logs, at every level.
+func newService(numberer fio.Numberer) (*fio.Service, *observer.ObservedLogs) {
+	core, logs := observer.New(zapcore.DebugLevel)
+
+	return fio.NewService(zap.New(core), numberer), logs
+}
+
 // TestCreate creates a Fio with a distinct value per argument, so a Create
 // that swaps two of them is caught.
 func TestCreate(t *testing.T) {
 	t.Parallel()
 
-	numberer := &fakeNumberer{number: 42}
+	service, _ := newService(&fakeNumberer{number: 42})
 
-	got, err := fio.NewService(numberer).Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
 	require.NoError(t, err)
 
 	assert.Equal(t, "a title", got.Title)
@@ -48,7 +59,7 @@ func TestCreate(t *testing.T) {
 func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 	t.Parallel()
 
-	service := fio.NewService(&fakeNumberer{number: 1})
+	service, _ := newService(&fakeNumberer{number: 1})
 
 	first, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
 	require.NoError(t, err)
@@ -70,29 +81,56 @@ func TestCreatePassesContextToNumberer(t *testing.T) {
 
 	ctx := t.Context()
 	numberer := &fakeNumberer{number: 1}
+	service, _ := newService(numberer)
 
-	_, err := fio.NewService(numberer).Create(ctx, "a title", "a body", fio.PriorityHigh, "an author")
+	_, err := service.Create(ctx, "a title", "a body", fio.PriorityHigh, "an author")
 	require.NoError(t, err)
 
 	assert.Same(t, ctx, numberer.gotCtx)
+}
+
+// TestCreateLogsCreation wants exactly one entry for a created Fio, carrying
+// its ID, Number and AuthorID under OpenTelemetry-style keys, and neither its
+// Title nor its Body.
+func TestCreateLogsCreation(t *testing.T) {
+	t.Parallel()
+
+	service, logs := newService(&fakeNumberer{number: 42})
+
+	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	require.NoError(t, err)
+
+	entries := logs.AllUntimed()
+	require.Len(t, entries, 1)
+
+	entry := entries[0]
+	assert.Equal(t, zapcore.InfoLevel, entry.Level)
+	assert.Equal(t, "fio created", entry.Message)
+	assert.Equal(t, "fio", entry.LoggerName)
+	assert.Equal(t, map[string]any{
+		"fios.fio.id":        got.ID.String(),
+		"fios.fio.number":    int64(42),
+		"fios.fio.author.id": "an author",
+	}, entry.ContextMap())
 }
 
 func TestCreateNumbererError(t *testing.T) {
 	t.Parallel()
 
 	errNumberer := errors.New("numberer failed")
+	service, logs := newService(&fakeNumberer{err: errNumberer})
 
-	got, err := fio.NewService(&fakeNumberer{err: errNumberer}).
-		Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
 
 	require.ErrorIs(t, err, errNumberer)
 	require.EqualError(t, err, "fio: next number: numberer failed")
 	assert.Equal(t, fio.Fio{}, got)
+	assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 }
 
 // TestCreateRejects passes valid arguments changed per case, with a Number
-// from the Numberer, and wants the zero Fio and exactly the sentinels in
-// wantErrs.
+// from the Numberer, and wants the zero Fio, exactly the sentinels in
+// wantErrs, and no log entry.
 func TestCreateRejects(t *testing.T) {
 	t.Parallel()
 
@@ -132,11 +170,13 @@ func TestCreateRejects(t *testing.T) {
 			a := args{number: 7, title: "a title", body: "a body", priority: fio.PriorityLow, authorID: "an author"}
 			tt.mutate(&a)
 
-			got, err := fio.NewService(&fakeNumberer{number: a.number}).
-				Create(t.Context(), a.title, a.body, a.priority, a.authorID)
+			service, logs := newService(&fakeNumberer{number: a.number})
+
+			got, err := service.Create(t.Context(), a.title, a.body, a.priority, a.authorID)
 
 			assert.ElementsMatch(t, tt.wantErrs, joinedErrors(t, err))
 			assert.Equal(t, fio.Fio{}, got)
+			assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 		})
 	}
 }
