@@ -17,7 +17,7 @@ trap 'rm -rf "$copy"' EXIT
 
 git ls-files -z --cached --others --exclude-standard |
   while IFS= read -r -d '' path; do
-    [[ -e "$path" ]] && printf '%s\0' "$path"
+    if [[ -e "$path" ]]; then printf '%s\0' "$path"; fi
   done |
   tar --null -T - -cf - | tar -xf - -C "$copy"
 
