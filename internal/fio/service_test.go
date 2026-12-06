@@ -44,13 +44,13 @@ func TestCreate(t *testing.T) {
 
 	service, _ := newService(&fakeNumberer{number: 42})
 
-	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
 
 	assert.Equal(t, "a title", got.Title)
 	assert.Equal(t, "a body", got.Body)
 	assert.Equal(t, fio.PriorityHigh, got.Priority)
-	assert.Equal(t, "an author", got.AuthorID)
+	assert.Equal(t, someAuthorID(), got.AuthorID)
 	assert.Equal(t, 42, got.Number)
 	assert.Equal(t, fio.StatusOpen, got.Status)
 	assert.Equal(t, fio.PhaseBacklog, got.Phase)
@@ -61,10 +61,10 @@ func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 
 	service, _ := newService(&fakeNumberer{number: 1})
 
-	first, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	first, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
 
-	second, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	second, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
 
 	for _, f := range []fio.Fio{first, second} {
@@ -83,7 +83,7 @@ func TestCreatePassesContextToNumberer(t *testing.T) {
 	numberer := &fakeNumberer{number: 1}
 	service, _ := newService(numberer)
 
-	_, err := service.Create(ctx, "a title", "a body", fio.PriorityHigh, "an author")
+	_, err := service.Create(ctx, "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
 
 	assert.Same(t, ctx, numberer.gotCtx)
@@ -97,7 +97,7 @@ func TestCreateLogsCreation(t *testing.T) {
 
 	service, logs := newService(&fakeNumberer{number: 42})
 
-	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
 
 	entries := logs.AllUntimed()
@@ -110,7 +110,7 @@ func TestCreateLogsCreation(t *testing.T) {
 	assert.Equal(t, map[string]any{
 		"fios.fio.id":        got.ID.String(),
 		"fios.fio.number":    int64(got.Number),
-		"fios.fio.author.id": got.AuthorID,
+		"fios.fio.author.id": got.AuthorID.String(),
 	}, entry.ContextMap())
 }
 
@@ -120,7 +120,7 @@ func TestCreateNumbererError(t *testing.T) {
 	errNumberer := errors.New("numberer failed")
 	service, logs := newService(&fakeNumberer{err: errNumberer})
 
-	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
+	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 
 	require.ErrorIs(t, err, errNumberer)
 	require.EqualError(t, err, "fio: next number: numberer failed")
@@ -139,7 +139,7 @@ func TestCreateRejects(t *testing.T) {
 		title    string
 		body     string
 		priority fio.Priority
-		authorID string
+		authorID uuid.UUID
 	}
 
 	tests := []struct {
@@ -151,13 +151,13 @@ func TestCreateRejects(t *testing.T) {
 		{name: "whitespace Title", mutate: func(a *args) { a.title = whitespace }, wantErrs: []error{fio.ErrBlankTitle}},
 		{name: "empty Priority", mutate: func(a *args) { a.priority = "" }, wantErrs: []error{fio.ErrInvalidPriority}},
 		{name: "unknown Priority", mutate: func(a *args) { a.priority = unknownValue }, wantErrs: []error{fio.ErrInvalidPriority}},
-		{name: "empty AuthorID", mutate: func(a *args) { a.authorID = "" }, wantErrs: []error{fio.ErrEmptyAuthorID}},
+		{name: "empty AuthorID", mutate: func(a *args) { a.authorID = uuid.UUID{} }, wantErrs: []error{fio.ErrEmptyAuthorID}},
 		{name: "Number zero", mutate: func(a *args) { a.number = 0 }, wantErrs: []error{fio.ErrInvalidNumber}},
 		{name: "negative Number", mutate: func(a *args) { a.number = -1 }, wantErrs: []error{fio.ErrInvalidNumber}},
 		{
 			name: "every broken rule",
 			mutate: func(a *args) {
-				a.title, a.priority, a.authorID = whitespace, "", ""
+				a.title, a.priority, a.authorID = whitespace, "", uuid.UUID{}
 			},
 			wantErrs: []error{fio.ErrBlankTitle, fio.ErrInvalidPriority, fio.ErrEmptyAuthorID},
 		},
@@ -167,7 +167,7 @@ func TestCreateRejects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			a := args{number: 7, title: "a title", body: "a body", priority: fio.PriorityLow, authorID: "an author"}
+			a := args{number: 7, title: "a title", body: "a body", priority: fio.PriorityLow, authorID: someAuthorID()}
 			tt.mutate(&a)
 
 			service, logs := newService(&fakeNumberer{number: a.number})

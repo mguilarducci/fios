@@ -36,7 +36,7 @@ func NewService(logger *zap.Logger, numberer Numberer) *Service {
 // Create returns the zero Fio and logs nothing: errors are handled once, by
 // the caller. On success, it logs "fio created" with the Fio's ID, Number and
 // AuthorID, never its Title or Body.
-func (s *Service) Create(ctx context.Context, title, body string, priority Priority, authorID string) (Fio, error) {
+func (s *Service) Create(ctx context.Context, title, body string, priority Priority, authorID uuid.UUID) (Fio, error) {
 	id := ID(uuid.NewV7())
 
 	number, err := s.numberer.NextNumber(ctx)
@@ -52,7 +52,7 @@ func (s *Service) Create(ctx context.Context, title, body string, priority Prior
 	s.logger.Info("fio created",
 		zap.String("fios.fio.id", f.ID.String()),
 		zap.Int("fios.fio.number", f.Number),
-		zap.String("fios.fio.author.id", f.AuthorID),
+		zap.String("fios.fio.author.id", f.AuthorID.String()),
 	)
 
 	return f, nil

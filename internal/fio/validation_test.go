@@ -2,15 +2,12 @@ package fio_test
 
 import (
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/mguilarducci/fios/internal/fio"
-)
-
-const (
-	someAuthorID = "0193b5a2-8d1f-7e2b-a04c-3b7d9f1e5a62"
 )
 
 // validFio returns a Fio that breaks no rule. Every field is set, so a case
@@ -24,7 +21,7 @@ func validFio() fio.Fio {
 		Priority: fio.PriorityMedium,
 		Status:   fio.StatusOpen,
 		Phase:    fio.PhaseTodo,
-		AuthorID: someAuthorID,
+		AuthorID: someAuthorID(),
 	}
 }
 
@@ -72,7 +69,7 @@ func TestValidate(t *testing.T) {
 		{name: "closed review is rejected", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseReview }, wantErr: fio.ErrPhaseNotInStatus},
 		{name: "closed done is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseDone }},
 		{name: "closed canceled is accepted", mutate: func(f *fio.Fio) { f.Status, f.Phase = fio.StatusClosed, fio.PhaseCanceled }},
-		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, wantErr: fio.ErrEmptyAuthorID},
+		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = uuid.UUID{} }, wantErr: fio.ErrEmptyAuthorID},
 	}
 
 	for _, tt := range tests {
@@ -124,7 +121,7 @@ func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 			Priority: unknownValue,
 			Status:   unknownValue,
 			Phase:    unknownValue,
-			AuthorID: "",
+			AuthorID: uuid.UUID{},
 		},
 		{
 			ID:       someID(),
@@ -133,7 +130,7 @@ func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 			Priority: fio.PriorityNone,
 			Status:   fio.StatusOpen,
 			Phase:    fio.PhaseDone,
-			AuthorID: someAuthorID,
+			AuthorID: someAuthorID(),
 		},
 	}
 
