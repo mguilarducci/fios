@@ -59,9 +59,9 @@ const (
 )
 
 // New creates a Fio from the given values, open in backlog. It keeps every
-// value as given: nothing is generated, defaulted or normalized. It reports
-// every rule the Fio breaks, as [Fio.Validate] does, and then returns the zero
-// Fio.
+// value as given: nothing is generated, defaulted or normalized. If the Fio
+// breaks any rule, New returns the zero Fio and every broken rule, joined, as
+// [Fio.Validate] reports them.
 func New(id ID, number int, title, body string, priority Priority, authorID string) (Fio, error) {
 	f := Fio{
 		ID:       id,

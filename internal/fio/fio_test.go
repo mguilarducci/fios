@@ -9,16 +9,6 @@ import (
 	"github.com/mguilarducci/fios/internal/fio"
 )
 
-// newArgs holds the arguments of one call to [fio.New].
-type newArgs struct {
-	id       fio.ID
-	number   int
-	title    string
-	body     string
-	priority fio.Priority
-	authorID string
-}
-
 const (
 	someID = "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51"
 
@@ -173,51 +163,40 @@ func TestPhaseStatus(t *testing.T) {
 	}
 }
 
-// validNewArgs returns arguments that break no rule. Every field has a
-// distinct value, so a constructor that swaps two of them is caught.
-func validNewArgs() newArgs {
-	return newArgs{
-		id:       fio.ID(someID),
-		number:   42,
-		title:    "Write the constructor",
-		body:     "Start it open in backlog.",
-		priority: fio.PriorityHigh,
-		authorID: someAuthorID,
-	}
-}
-
-// TestNew changes the arguments per case, starting from validNewArgs. A valid
-// case checks that every field holds its argument and that the Fio starts
-// open in backlog; an invalid case checks every wanted sentinel and the zero
-// Fio.
+// TestNew changes the wanted Fio per case, starting from validFio moved to
+// open backlog, and passes its fields to New. validFio gives every field a
+// distinct value, so a constructor that swaps two of them is caught. A valid
+// case wants that Fio back; an invalid case wants the zero Fio and exactly the
+// sentinels in wantErrs, so a rule New fixes itself (Status and Phase) never
+// shows up.
 func TestNew(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name     string
-		mutate   func(a *newArgs)
+		mutate   func(f *fio.Fio)
 		wantErrs []error
 	}{
-		{name: "valid arguments are accepted", mutate: func(*newArgs) {}},
-		{name: "Priority urgent is accepted", mutate: func(a *newArgs) { a.priority = fio.PriorityUrgent }},
-		{name: "Priority medium is accepted", mutate: func(a *newArgs) { a.priority = fio.PriorityMedium }},
-		{name: "Priority low is accepted", mutate: func(a *newArgs) { a.priority = fio.PriorityLow }},
-		{name: "Priority none is accepted", mutate: func(a *newArgs) { a.priority = fio.PriorityNone }},
-		{name: "empty Body is accepted", mutate: func(a *newArgs) { a.body = "" }},
-		{name: "Title and Body are kept untrimmed", mutate: func(a *newArgs) { a.title, a.body = "  padded title\n", "\tpadded body " }},
-		{name: "Number one is accepted", mutate: func(a *newArgs) { a.number = 1 }},
-		{name: "empty ID is rejected", mutate: func(a *newArgs) { a.id = fio.EmptyID }, wantErrs: []error{fio.ErrEmptyID}},
-		{name: "Number zero is rejected", mutate: func(a *newArgs) { a.number = 0 }, wantErrs: []error{fio.ErrInvalidNumber}},
-		{name: "negative Number is rejected", mutate: func(a *newArgs) { a.number = -1 }, wantErrs: []error{fio.ErrInvalidNumber}},
-		{name: "empty Title is rejected", mutate: func(a *newArgs) { a.title = "" }, wantErrs: []error{fio.ErrBlankTitle}},
-		{name: "whitespace Title is rejected", mutate: func(a *newArgs) { a.title = " \t\n " }, wantErrs: []error{fio.ErrBlankTitle}},
-		{name: "empty Priority is rejected", mutate: func(a *newArgs) { a.priority = "" }, wantErrs: []error{fio.ErrInvalidPriority}},
-		{name: "unknown Priority is rejected", mutate: func(a *newArgs) { a.priority = unknownValue }, wantErrs: []error{fio.ErrInvalidPriority}},
-		{name: "empty AuthorID is rejected", mutate: func(a *newArgs) { a.authorID = "" }, wantErrs: []error{fio.ErrEmptyAuthorID}},
+		{name: "valid arguments are accepted", mutate: func(*fio.Fio) {}},
+		{name: "Priority urgent is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityUrgent }},
+		{name: "Priority high is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityHigh }},
+		{name: "Priority low is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityLow }},
+		{name: "Priority none is accepted", mutate: func(f *fio.Fio) { f.Priority = fio.PriorityNone }},
+		{name: "empty Body is accepted", mutate: func(f *fio.Fio) { f.Body = "" }},
+		{name: "Title and Body are kept untrimmed", mutate: func(f *fio.Fio) { f.Title, f.Body = "  padded title\n", "\tpadded body " }},
+		{name: "Number one is accepted", mutate: func(f *fio.Fio) { f.Number = 1 }},
+		{name: "empty ID is rejected", mutate: func(f *fio.Fio) { f.ID = fio.EmptyID }, wantErrs: []error{fio.ErrEmptyID}},
+		{name: "Number zero is rejected", mutate: func(f *fio.Fio) { f.Number = 0 }, wantErrs: []error{fio.ErrInvalidNumber}},
+		{name: "negative Number is rejected", mutate: func(f *fio.Fio) { f.Number = -1 }, wantErrs: []error{fio.ErrInvalidNumber}},
+		{name: "empty Title is rejected", mutate: func(f *fio.Fio) { f.Title = "" }, wantErrs: []error{fio.ErrBlankTitle}},
+		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = " \t\n " }, wantErrs: []error{fio.ErrBlankTitle}},
+		{name: "empty Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = "" }, wantErrs: []error{fio.ErrInvalidPriority}},
+		{name: "unknown Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = unknownValue }, wantErrs: []error{fio.ErrInvalidPriority}},
+		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, wantErrs: []error{fio.ErrEmptyAuthorID}},
 		{
 			name: "every broken rule is reported",
-			mutate: func(a *newArgs) {
-				*a = newArgs{id: fio.EmptyID, number: 0, title: " ", body: "", priority: "", authorID: ""}
+			mutate: func(f *fio.Fio) {
+				f.ID, f.Number, f.Title, f.Body, f.Priority, f.AuthorID = fio.EmptyID, 0, " ", "", "", ""
 			},
 			wantErrs: []error{fio.ErrEmptyID, fio.ErrInvalidNumber, fio.ErrBlankTitle, fio.ErrInvalidPriority, fio.ErrEmptyAuthorID},
 		},
@@ -227,44 +206,33 @@ func TestNew(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			a := validNewArgs()
-			tt.mutate(&a)
+			want := validFio()
+			want.Status, want.Phase = fio.StatusOpen, fio.PhaseBacklog
+			tt.mutate(&want)
 
-			got, err := fio.New(a.id, a.number, a.title, a.body, a.priority, a.authorID)
-
-			want := fio.Fio{
-				ID:       a.id,
-				Number:   a.number,
-				Title:    a.title,
-				Body:     a.body,
-				Priority: a.priority,
-				Status:   fio.StatusOpen,
-				Phase:    fio.PhaseBacklog,
-				AuthorID: a.authorID,
-			}
+			got, err := fio.New(want.ID, want.Number, want.Title, want.Body, want.Priority, want.AuthorID)
 
 			if len(tt.wantErrs) > 0 {
 				want = fio.Fio{}
 			}
 
-			requireErrors(t, err, tt.wantErrs)
+			assert.ElementsMatch(t, tt.wantErrs, joinedErrors(t, err))
 			assert.Equal(t, want, got)
 		})
 	}
 }
 
-// requireErrors requires err to be nil when wants is empty, and otherwise to
-// match every error in wants.
-func requireErrors(t *testing.T, err error, wants []error) {
+// joinedErrors returns the errors joined in err, or nil when err is nil. It
+// fails the test when err does not join its errors.
+func joinedErrors(t *testing.T, err error) []error {
 	t.Helper()
 
-	if len(wants) == 0 {
-		require.NoError(t, err)
-
-		return
+	if err == nil {
+		return nil
 	}
 
-	for _, want := range wants {
-		require.ErrorIs(t, err, want)
-	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	require.True(t, ok, "New must join its errors")
+
+	return joined.Unwrap()
 }
