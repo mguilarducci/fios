@@ -1,6 +1,6 @@
 # Log with zap
 
-The API server logs through `go.uber.org/zap`, using its typed `*zap.Logger` API, which every component receives as an explicit dependency. We chose one logging library so that every component logs the same way, to the same JSON stream. zap was not picked for raw speed: in our benchmarks (December 2026, Go 1.27.4, Apple M2, output to `io.Discard`, median of 5 runs) a message with 5 attributes costs 461 ns with native zap against 661 ns with `log/slog`'s JSON handler, only about 1.2 to 1.6 times faster, while zerolog (214 ns) and phuslu/log (125 ns) are faster still. A debug call at info level costs 54.6 ns and 1 allocation with zap against 7.7 ns and 0 allocations with slog. We chose zap for its maturity, its typed fields, its testing helpers and its fx integration (fx has since been removed, [ADR 0003](0003-wire-dependencies-by-hand.md)), and mature zap servers (Caddy, etcd and Jaeger in December 2026) inject `*zap.Logger` in 51, 145 and 88 files and never call zap's global accessors.
+The API server logs through `go.uber.org/zap`, using its typed `*zap.Logger` API, which every component receives as an explicit dependency. We chose one logging library so that every component logs the same way, to the same JSON stream. zap was not picked for raw speed: in our benchmarks (December 2026, Go 1.27.4, Apple M2, output to `io.Discard`, median of 5 runs) a message with 5 attributes costs 461 ns with native zap against 661 ns with `log/slog`'s JSON handler, only about 1.2 to 1.6 times faster, while zerolog (214 ns) and phuslu/log (125 ns) are faster still. A debug call at info level costs 54.6 ns and 1 allocation with zap against 7.7 ns and 0 allocations with slog. We chose zap for its maturity, its typed fields, its testing helpers and, at the time, its integration with fx (since removed, [ADR 0003](0003-wire-dependencies-by-hand.md)), and mature zap servers (Caddy, etcd and Jaeger in December 2026) inject `*zap.Logger` in 51, 145 and 88 files and never call zap's global accessors.
 
 ## Conventions
 
@@ -18,7 +18,7 @@ The API server logs through `go.uber.org/zap`, using its typed `*zap.Logger` API
 
 - **`log/slog` with its default handler**: rejected by preference, although the benchmarks show it is fast enough for this project's volume.
 - **slog with a zap handler**: rejected. The handler lives in zap's experimental module (`go.uber.org/zap/exp`, v0.x), and at 752 ns it is slower than slog's own JSON handler.
-- **zerolog and phuslu/log**: faster than zap, rejected in favor of zap's maturity, its testing helpers and its fx integration.
+- **zerolog and phuslu/log**: faster than zap, rejected in favor of zap's maturity and its testing helpers.
 - **The sugared API**: rejected. Its loosely typed key-value pairs are checked only at run time.
 - **Global loggers**: rejected. zap's own FAQ says "Avoid them where possible", and they hide a dependency that injection makes visible.
 - **A logging package under `internal/` now**: deferred until configuration exists, since today it would hold one trivial function.

@@ -12,30 +12,22 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
-// main is the single exit point of the process: it exits with status 1 when
-// run returns an error. run has already logged that error, so main prints
-// nothing. Everything else, every deferred call included, lives in run or
-// the functions it calls, so deferred work always runs.
+// main only calls run. Everything else, every deferred call included, lives
+// in run or the functions it calls, so deferred work always runs. Once run can
+// fail, main exits with status 1 on its error, which run will have logged.
 func main() {
-	if err := run(os.Stderr); err != nil {
-		os.Exit(1)
-	}
+	run(os.Stderr)
 }
 
 // run logs to out through a production logger and serves until the process
-// receives SIGINT or SIGTERM. An error is logged once and returned.
-func run(out io.Writer) error {
+// receives SIGINT or SIGTERM.
+func run(out io.Writer) {
 	logger := newLogger(out)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := serve(ctx, logger); err != nil {
-		logger.Error("fios-server failed", zap.Error(err))
-		return err
-	}
-
-	return nil
+	serve(ctx, logger)
 }
 
 // newLogger returns zap's production logger writing to w: JSON lines at info
@@ -60,12 +52,10 @@ func newLogger(w io.Writer) *zap.Logger {
 
 // serve logs that the server started, blocks until ctx is done, then logs
 // that it stopped.
-func serve(ctx context.Context, logger *zap.Logger) error {
+func serve(ctx context.Context, logger *zap.Logger) {
 	logger.Info("fios-server started")
 
 	<-ctx.Done()
 
 	logger.Info("fios-server stopped")
-
-	return nil
 }
