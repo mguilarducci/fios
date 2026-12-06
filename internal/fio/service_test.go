@@ -68,15 +68,13 @@ func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 func TestCreatePassesContextToNumberer(t *testing.T) {
 	t.Parallel()
 
-	type ctxKey struct{}
-
-	ctx := context.WithValue(t.Context(), ctxKey{}, "marker")
+	ctx := t.Context()
 	numberer := &fakeNumberer{number: 1}
 
 	_, err := fio.NewService(numberer).Create(ctx, "a title", "a body", fio.PriorityHigh, "an author")
 	require.NoError(t, err)
 
-	assert.Equal(t, ctx, numberer.gotCtx)
+	assert.Same(t, ctx, numberer.gotCtx)
 }
 
 func TestCreateNumbererError(t *testing.T) {
@@ -88,6 +86,7 @@ func TestCreateNumbererError(t *testing.T) {
 		Create(t.Context(), "a title", "a body", fio.PriorityHigh, "an author")
 
 	require.ErrorIs(t, err, errNumberer)
+	require.EqualError(t, err, "fio: next number: numberer failed")
 	assert.Equal(t, fio.Fio{}, got)
 }
 
@@ -120,7 +119,7 @@ func TestCreateRejects(t *testing.T) {
 		{
 			name: "every broken rule",
 			mutate: func(a *args) {
-				a.title, a.priority, a.authorID = " ", "", ""
+				a.title, a.priority, a.authorID = whitespace, "", ""
 			},
 			wantErrs: []error{fio.ErrBlankTitle, fio.ErrInvalidPriority, fio.ErrEmptyAuthorID},
 		},

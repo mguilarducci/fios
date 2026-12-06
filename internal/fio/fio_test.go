@@ -15,7 +15,6 @@ const (
 	// unknownValue is not a value of any Fio enum type.
 	unknownValue = "bogus"
 
-	// whitespace is a string made only of whitespace.
 	whitespace = " \t\n "
 )
 
@@ -235,7 +234,7 @@ func joinedErrors(t *testing.T, err error) []error {
 	}
 
 	joined, ok := err.(interface{ Unwrap() []error })
-	require.True(t, ok, "New must join its errors")
+	require.True(t, ok, "errors must be joined with errors.Join")
 
 	return joined.Unwrap()
 }
