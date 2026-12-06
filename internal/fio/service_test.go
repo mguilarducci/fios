@@ -68,8 +68,7 @@ func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, f := range []fio.Fio{first, second} {
-		id, err := uuid.Parse(f.ID.String())
-		require.NoError(t, err)
+		id := uuid.UUID(f.ID)
 		assert.Equal(t, byte(7), id[6]>>4, "ID %s must be a UUID version 7", f.ID)
 	}
 
