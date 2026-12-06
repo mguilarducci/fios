@@ -18,8 +18,8 @@ import (
 
 type (
 	// fakeStore runs build with a fixed Number and returns what build
-	// returns, or fails with err without running build. It records the
-	// context it received.
+	// returns. When build succeeds and err is set, it fails with err, as a
+	// Store whose commit fails would. It records the context it received.
 	fakeStore struct {
 		number int
 		err    error
@@ -34,11 +34,16 @@ type (
 func (s *fakeStore) Create(ctx context.Context, build func(number int) (fio.Fio, error)) (fio.Fio, error) {
 	s.gotCtx = ctx
 
+	f, err := build(s.number)
+	if err != nil {
+		return fio.Fio{}, err
+	}
+
 	if s.err != nil {
 		return fio.Fio{}, s.err
 	}
 
-	return build(s.number)
+	return f, nil
 }
 
 func (wrappingStore) Create(_ context.Context, build func(number int) (fio.Fio, error)) (fio.Fio, error) {
@@ -139,7 +144,7 @@ func TestCreateStoreError(t *testing.T) {
 	t.Parallel()
 
 	errStore := errors.New("store failed")
-	service, logs := newService(&fakeStore{err: errStore})
+	service, logs := newService(&fakeStore{number: 1, err: errStore})
 
 	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 

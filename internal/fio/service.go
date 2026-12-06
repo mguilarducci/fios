@@ -12,7 +12,9 @@ type (
 	// Store stores Fios.
 	Store interface {
 		// Create runs build with the next Number and stores the Fio it returns,
-		// all in one transaction.
+		// all in one transaction. If build fails, Create stores nothing (the
+		// transaction rolls back) and returns build's error; the Store may
+		// wrap it.
 		Create(ctx context.Context, build func(number int) (Fio, error)) (Fio, error)
 	}
 
@@ -35,7 +37,8 @@ func NewService(logger *zap.Logger, store Store) *Service {
 // Store gives it, so numbering and storing happen in one transaction.
 //
 // A Fio that breaks a rule is reported as [New] reports it, unwrapped, and is
-// not stored. Any other Store error is returned wrapped. On error, Create
+// not stored. A validation error from build takes precedence over any error
+// the Store returns. Any other Store error is returned wrapped. On error, Create
 // returns the zero Fio and logs nothing: errors are handled once, by the
 // caller. On success, it logs "fio created" with the Fio's ID, Number and
 // AuthorID, never its Title or Body.
