@@ -14,6 +14,9 @@ const (
 	// someIDText is the canonical text of a valid, non-empty ID.
 	someIDText = "0193b5a2-7c4e-7d1a-9f3b-2a6c8e0d4f51"
 
+	// someAuthorIDText is the canonical text of a valid, non-empty Author ID.
+	someAuthorIDText = "0193b5a2-8d1f-7e2b-a04c-3b7d9f1e5a62"
+
 	// unknownValue is not a value of any Fio enum type.
 	unknownValue = "bogus"
 
@@ -23,6 +26,11 @@ const (
 // someID returns the ID whose canonical text is someIDText.
 func someID() fio.ID {
 	return fio.ID(uuid.MustParse(someIDText))
+}
+
+// someAuthorID returns the Author ID whose canonical text is someAuthorIDText.
+func someAuthorID() uuid.UUID {
+	return uuid.MustParse(someAuthorIDText)
 }
 
 func TestIDString(t *testing.T) {
@@ -201,11 +209,11 @@ func TestNew(t *testing.T) {
 		{name: "whitespace Title is rejected", mutate: func(f *fio.Fio) { f.Title = whitespace }, wantErrs: []error{fio.ErrBlankTitle}},
 		{name: "empty Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = "" }, wantErrs: []error{fio.ErrInvalidPriority}},
 		{name: "unknown Priority is rejected", mutate: func(f *fio.Fio) { f.Priority = unknownValue }, wantErrs: []error{fio.ErrInvalidPriority}},
-		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, wantErrs: []error{fio.ErrEmptyAuthorID}},
+		{name: "empty AuthorID is rejected", mutate: func(f *fio.Fio) { f.AuthorID = uuid.UUID{} }, wantErrs: []error{fio.ErrEmptyAuthorID}},
 		{
 			name: "every broken rule is reported",
 			mutate: func(f *fio.Fio) {
-				f.ID, f.Number, f.Title, f.Body, f.Priority, f.AuthorID = fio.ID{}, 0, " ", "", "", ""
+				f.ID, f.Number, f.Title, f.Body, f.Priority, f.AuthorID = fio.ID{}, 0, " ", "", "", uuid.UUID{}
 			},
 			wantErrs: []error{fio.ErrEmptyID, fio.ErrInvalidNumber, fio.ErrBlankTitle, fio.ErrInvalidPriority, fio.ErrEmptyAuthorID},
 		},
@@ -324,7 +332,7 @@ func TestMoveTo(t *testing.T) {
 			notWantErr: fio.ErrBlankTitle,
 		},
 		{name: "blank Title in the original is rejected", mutate: func(f *fio.Fio) { f.Title = " " }, phase: fio.PhaseInProgress, wantErr: fio.ErrBlankTitle},
-		{name: "empty AuthorID in the original is rejected", mutate: func(f *fio.Fio) { f.AuthorID = "" }, phase: fio.PhaseCanceled, wantErr: fio.ErrEmptyAuthorID},
+		{name: "empty AuthorID in the original is rejected", mutate: func(f *fio.Fio) { f.AuthorID = uuid.UUID{} }, phase: fio.PhaseCanceled, wantErr: fio.ErrEmptyAuthorID},
 	}
 
 	for _, tt := range tests {

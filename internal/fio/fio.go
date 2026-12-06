@@ -30,9 +30,8 @@ type (
 		Status   Status   `validate:"status"`
 		Phase    Phase    `validate:"phase,in_status=Status"`
 
-		// AuthorID identifies the Author: an opaque identifier, currently a
-		// UUID in text form.
-		AuthorID string `validate:"required"`
+		// AuthorID identifies the Author. The zero UUID is the empty Author ID.
+		AuthorID uuid.UUID `validate:"required"`
 	}
 )
 
@@ -65,7 +64,7 @@ const (
 // value as given: nothing is generated, defaulted or normalized. If the Fio
 // breaks any rule, New returns the zero Fio and every broken rule, joined, as
 // [Fio.Validate] reports them.
-func New(id ID, number int, title, body string, priority Priority, authorID string) (Fio, error) {
+func New(id ID, number int, title, body string, priority Priority, authorID uuid.UUID) (Fio, error) {
 	f := Fio{
 		ID:       id,
 		Number:   number,
