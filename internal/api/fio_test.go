@@ -265,6 +265,26 @@ func TestServer_RejectsRequestsOutsideTheRoutes(t *testing.T) {
 	}
 }
 
+func TestServer_AnswersOptionsWithTheAllowedMethods(t *testing.T) {
+	t.Parallel()
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/api/v1/fios", http.NoBody)
+	rec := httptest.NewRecorder()
+	newServer(t, storeFunc(numbered)).ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+	assert.Equal(t, "OPTIONS, POST", rec.Header().Get("Allow"))
+}
+
+func TestCreateFio_ContractViolationNamesTheBrokenRule(t *testing.T) {
+	t.Parallel()
+
+	rec := postFios(t, `{"title": "a title", "priority": "high", "author_id": "`+authorID+`", "color": "red"}`)
+
+	got := decodeProblem(t, rec, http.StatusBadRequest)
+	assert.Contains(t, got.Detail, `"color"`)
+}
+
 func TestCreateFio_BlankTitleIsAGenericBadRequest(t *testing.T) {
 	t.Parallel()
 
