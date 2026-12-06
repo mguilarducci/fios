@@ -171,9 +171,9 @@ func TestCreateFio_RejectsRequestsOutsideTheContract(t *testing.T) {
 			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "phase": "done"}`,
 		},
 		{
-			// encoding/json matches member names case-insensitively, so a
-			// second decode would see TITLE's empty value instead of the
-			// title that was validated.
+			// additionalProperties: false rejects TITLE as an unknown field,
+			// so its empty value never reaches the handler, where a
+			// case-insensitive decode could have read it as the title.
 			name: "case-variant duplicate of title",
 			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "TITLE": ""}`,
 		},
