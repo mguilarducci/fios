@@ -2,14 +2,19 @@ package api
 
 import (
 	"context"
+	"errors"
 	"uuid"
+
+	"github.com/labstack/echo/v5"
 
 	"github.com/mguilarducci/fios/internal/fio"
 )
 
 // CreateFio creates a Fio from the request body through the fio service and
 // answers 201 with the created Fio and its Location. An absent body creates a
-// Fio with an empty Body. Errors are returned as the service reports them.
+// Fio with an empty Body. A Fio that breaks a domain rule is a generic 400
+// Bad Request: the domain error is wrapped for the server's eyes only, never
+// shown to the client. Any other error is returned as is, an opaque 500.
 func (s server) CreateFio(ctx context.Context, request CreateFioRequestObject) (CreateFioResponseObject, error) {
 	req := request.Body
 
@@ -19,8 +24,12 @@ func (s server) CreateFio(ctx context.Context, request CreateFioRequestObject) (
 	}
 
 	f, err := s.fios.Create(ctx, req.Title, body, fio.Priority(req.Priority), req.AuthorID)
+	if errors.Is(err, fio.ErrValidation) {
+		return nil, echo.ErrBadRequest.Wrap(err)
+	}
+
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the error handler maps the service's errors to HTTP; wrapping adds nothing.
+		return nil, err //nolint:wrapcheck // the error handler answers any other error as an opaque 500; wrapping adds nothing.
 	}
 
 	return CreateFio201JSONResponse{

@@ -28,8 +28,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fio"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 components:
+  responses:
+    BadRequest:
+      description: >-
+        The request breaks the contract or a domain rule. A contract violation
+        describes in detail what broke in the request; a domain-rule violation
+        does not say which rule broke.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalServerError:
+      description: The server failed. No detail is disclosed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   schemas:
+    Problem:
+      type: object
+      description: An RFC 9457 problem detail.
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          description: >-
+            A URI reference that identifies the problem type; about:blank when
+            the problem is the HTTP status itself.
+        title:
+          type: string
+          description: A short, human-readable summary of the problem type.
+        status:
+          type: integer
+          description: The HTTP status code of this occurrence.
+        detail:
+          type: string
+          description: A human-readable explanation of this occurrence.
+        instance:
+          type: string
+          description: A URI reference that identifies this occurrence.
     CreateFioRequest:
       type: object
       additionalProperties: false
