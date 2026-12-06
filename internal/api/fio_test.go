@@ -49,8 +49,13 @@ func (s fakeStore) Create(_ context.Context, build func(number int) (fio.Fio, er
 
 // newServer returns the package's Echo over the real fio.Service, whose
 // store numbers every Fio 42.
-func newServer() *echo.Echo {
-	return api.New(fio.NewService(zap.NewNop(), fakeStore{number: 42}))
+func newServer(t *testing.T) *echo.Echo {
+	t.Helper()
+
+	e, err := api.New(fio.NewService(zap.NewNop(), fakeStore{number: 42}))
+	require.NoError(t, err)
+
+	return e
 }
 
 // postFios serves POST /api/v1/fios with the given JSON body.
@@ -61,7 +66,7 @@ func postFios(t *testing.T, body string) *httptest.ResponseRecorder {
 	req.Header.Set("Content-Type", "application/json")
 
 	rec := httptest.NewRecorder()
-	newServer().ServeHTTP(rec, req)
+	newServer(t).ServeHTTP(rec, req)
 
 	return rec
 }
@@ -116,4 +121,98 @@ func TestCreateFio_WithoutBody(t *testing.T) {
 	var fields map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &fields))
 	assert.Equal(t, "", fields["body"]) //nolint:testifylint // a missing "body" must fail too, which assert.Empty would accept.
+}
+
+func TestCreateFio_RejectsRequestsOutsideTheContract(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "missing title",
+			body: `{"priority": "high", "author_id": "` + authorID + `"}`,
+		},
+		{
+			name: "empty title",
+			body: `{"title": "", "priority": "high", "author_id": "` + authorID + `"}`,
+		},
+		{
+			name: "missing priority",
+			body: `{"title": "a title", "author_id": "` + authorID + `"}`,
+		},
+		{
+			name: "unknown priority",
+			body: `{"title": "a title", "priority": "critical", "author_id": "` + authorID + `"}`,
+		},
+		{
+			name: "missing author_id",
+			body: `{"title": "a title", "priority": "high"}`,
+		},
+		{
+			name: "author_id not a UUID",
+			body: `{"title": "a title", "priority": "high", "author_id": "not-a-uuid"}`,
+		},
+		{
+			name: "unknown field",
+			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "color": "red"}`,
+		},
+		{
+			name: "server-decided number",
+			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "number": 7}`,
+		},
+		{
+			name: "server-decided status",
+			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "status": "closed"}`,
+		},
+		{
+			name: "server-decided phase",
+			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "phase": "done"}`,
+		},
+		{
+			// additionalProperties: false rejects TITLE as an unknown field,
+			// so its empty value never reaches the handler, where a
+			// case-insensitive decode could have read it as the title.
+			name: "case-variant duplicate of title",
+			body: `{"title": "a title", "priority": "high", "author_id": "` + authorID + `", "TITLE": ""}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := postFios(t, tt.body)
+
+			assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+		})
+	}
+}
+
+func TestServer_RejectsRequestsOutsideTheRoutes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		want   int
+	}{
+		{name: "unknown path", method: http.MethodGet, path: "/api/v1/unknown", want: http.StatusNotFound},
+		{name: "path outside the API", method: http.MethodPost, path: "/fios", want: http.StatusNotFound},
+		{name: "wrong method", method: http.MethodGet, path: "/api/v1/fios", want: http.StatusMethodNotAllowed},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, http.NoBody)
+			rec := httptest.NewRecorder()
+			newServer(t).ServeHTTP(rec, req)
+
+			assert.Equal(t, tt.want, rec.Code, rec.Body.String())
+		})
+	}
 }

@@ -5,7 +5,10 @@
 package api
 
 import (
+	"fmt"
+
 	"github.com/labstack/echo/v5"
+	echomiddleware "github.com/oapi-codegen/echo-v5-middleware"
 
 	"github.com/mguilarducci/fios/internal/fio"
 )
@@ -19,10 +22,20 @@ type server struct {
 }
 
 // New returns an Echo that serves the API's routes, creating Fios through
-// fios.
-func New(fios *fio.Service) *echo.Echo {
+// fios. Every request is validated against the embedded OpenAPI document
+// before it reaches a handler, and the handler binds the body the validator
+// checked. It fails only when the embedded document cannot be loaded.
+func New(fios *fio.Service) (*echo.Echo, error) {
+	spec, err := GetSpec()
+	if err != nil {
+		return nil, fmt.Errorf("load the OpenAPI document: %w", err)
+	}
+
 	e := echo.New()
+	e.Use(echomiddleware.OapiRequestValidatorWithOptions(spec, &echomiddleware.Options{
+		DoNotValidateServers: true,
+	}))
 	RegisterHandlers(e, NewStrictHandler(server{fios: fios}, nil))
 
-	return e
+	return e, nil
 }

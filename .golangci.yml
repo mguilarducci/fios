@@ -167,6 +167,11 @@ linters:
       # Every alias needs an entry here, even one forced by a name clash
       # (crypto/rand next to math/rand).
       no-extra-aliases: true
+      alias:
+        # The package is named echomiddleware, not after its path, so the
+        # formatter writes the alias out.
+        - pkg: github.com/oapi-codegen/echo-v5-middleware
+          alias: echomiddleware
 
     misspell:
       locale: US
