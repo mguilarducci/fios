@@ -21,7 +21,7 @@ All tooling is pinned in `mise.toml` and run through mise tasks (`mise-tasks/` h
 - `mise run test`: tests with `-race -shuffle=on` via gotestsum (same flags as CI)
 - Single test: `go test -race -run 'TestName' ./internal/fio`
 - `mise run fmt [files]`: format with `golangci-lint fmt`
-- `mise run lint`: every lint (fmt, `go generate` staleness, golangci-lint, `go fix -diff`, `go mod tidy -diff`, licenses, actionlint/zizmor, gitleaks)
+- `mise run lint`: every read-only lint (fmt, `go generate` staleness on a temp copy, golangci-lint, `go fix -diff`, `go mod tidy -diff`, licenses, actionlint/zizmor, gitleaks)
 - `go generate ./...`: regenerate `internal/api/api.gen.go` from `internal/api/openapi.yaml` (oapi-codegen, a `go tool`); commit the result, `lint:generate` fails when it is stale
 - `mise run lint:<name>`: one lint, e.g. `lint:go`, `lint:gomod`
 - `mise run check`: `lint` + `lint:vuln` (govulncheck, needs network) + `test`; run before pushing

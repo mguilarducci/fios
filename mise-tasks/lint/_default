@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-#MISE description="Run every lint (without the vulnerability scan); only lint:generate writes files"
+#MISE description="Run every read-only lint (without the vulnerability scan)"
 #MISE depends=["lint:fmt", "lint:generate", "lint:go", "lint:gofix", "lint:gomod", "lint:licenses", "lint:actions", "lint:secrets"]

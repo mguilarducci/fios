@@ -1,31 +1,38 @@
 #!/usr/bin/env bash
-#MISE description="Check that generated code is up to date with go generate"
+#MISE description="Check that go generate has nothing to change"
 
-# Keep aligned with the "Check generated code is up to date" step of the lint
-# job in .github/workflows/ci.yml.
+# The lint job in .github/workflows/ci.yml runs this script as is.
 #
-# go generate rewrites the generated files in place, so this check compares
-# a snapshot of the working tree (tracked and untracked files, through a
-# throwaway index) from before and after it. Unrelated uncommitted changes do
-# not fail it; stale generated code does, and is left regenerated for review.
+# go generate rewrites files in place (oapi-codegen truncates and rewrites
+# its output), and the other lints read the tree in parallel. So this check
+# never touches the working tree: it copies the files git would see (tracked
+# and untracked, minus ignored and deleted ones) into a temporary directory,
+# runs go generate there and compares two snapshots of that copy. The result
+# reflects uncommitted changes, so a stale file is caught before committing.
 
 set -euo pipefail
 
+copy="$(mktemp -d)"
+trap 'rm -rf "$copy"' EXIT
+
+git ls-files -z --cached --others --exclude-standard |
+  while IFS= read -r -d '' path; do
+    [[ -e "$path" ]] && printf '%s\0' "$path"
+  done |
+  tar --null -T - -cf - | tar -xf - -C "$copy"
+
+git -C "$copy" init --quiet
 snapshot() {
-  local index
-  index="$(mktemp)"
-  cp "$(git rev-parse --git-path index)" "$index"
-  GIT_INDEX_FILE="$index" git add --all
-  GIT_INDEX_FILE="$index" git write-tree
-  rm -f "$index"
+  git -C "$copy" add --all
+  git -C "$copy" write-tree
 }
 
 before="$(snapshot)"
-go generate ./...
+(cd "$copy" && go generate ./...)
 after="$(snapshot)"
 
 if [[ "$before" != "$after" ]]; then
-  echo "Generated code was stale; go generate changed:" >&2
-  git diff --stat "$before" "$after" >&2
+  echo "Generated code is stale; run go generate ./... and commit the result:" >&2
+  git -C "$copy" diff "$before" "$after" >&2
   exit 1
 fi

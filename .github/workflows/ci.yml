@@ -100,18 +100,9 @@ jobs:
       - name: Check go fix has nothing to change
         run: go fix -diff ./...
 
-      # Keep aligned with the `lint:generate` task in mise-tasks/lint/generate.
-      # The checkout is clean, so any change go generate makes means the
-      # committed generated code is stale.
-      - name: Check generated code is up to date
-        run: |
-          go generate ./...
-          if [[ -n "$(git status --porcelain)" ]]; then
-            echo "Generated code is stale; run go generate ./... and commit the result" >&2
-            git status --short >&2
-            git diff >&2
-            exit 1
-          fi
+      # The same script as the `lint:generate` mise task.
+      - name: Check go generate has nothing to change
+        run: mise-tasks/lint/generate
 
   # Fails when a package compiled into the binary, direct or transitive, has
   # a license outside the allowlist. To exempt a misdetected module, add
@@ -169,14 +160,16 @@ jobs:
         with:
           go-version-file: go.mod
           # Same reason as the test job: a key of its own, so the actionlint
-          # build gets cached. go.sum here and go.mod in the test job keep this
-          # key apart from both the test key and the build job's default key.
-          cache-dependency-path: |
-            go.sum
-            .github/workflows/ci.yml
+          # build gets cached. actionlint's version lives in this file only,
+          # and hashing it alone keeps this key apart from every other job's.
+          cache-dependency-path: .github/workflows/ci.yml
 
+      # Pinned here, not as a `tool` directive in go.mod: `go run pkg@version`
+      # builds actionlint in its own module graph. In the project's graph,
+      # other tools raise go.yaml.in/yaml/v4 to v4.0.0, which actionlint
+      # v1.7.12 does not compile against. Keep aligned with mise.toml.
       - name: Run actionlint
-        run: go tool actionlint
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   # Audits workflows and the Dependabot config for security problems. Findings
   # fail the job; nothing is uploaded to code scanning.
