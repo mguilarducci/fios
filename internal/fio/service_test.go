@@ -150,13 +150,14 @@ func TestCreateStoreError(t *testing.T) {
 
 	require.ErrorIs(t, err, errStore)
 	require.EqualError(t, err, "fio: store: store failed")
+	require.NotErrorIs(t, err, fio.ErrValidation)
 	assert.Equal(t, fio.Fio{}, got)
 	assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 }
 
 // TestCreateRejects passes valid arguments changed per case, with a Number
-// the Store hands to build, and wants the zero Fio, exactly the sentinels in
-// wantErrs, and no log entry.
+// the Store hands to build, and wants the zero Fio, an [fio.ErrValidation],
+// exactly the sentinels in wantErrs, and no log entry.
 func TestCreateRejects(t *testing.T) {
 	t.Parallel()
 
@@ -201,6 +202,7 @@ func TestCreateRejects(t *testing.T) {
 			got, err := service.Create(t.Context(), a.title, a.body, a.priority, a.authorID)
 
 			assert.ElementsMatch(t, tt.wantErrs, joinedErrors(t, err))
+			require.ErrorIs(t, err, fio.ErrValidation)
 			assert.Equal(t, fio.Fio{}, got)
 			assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 		})
@@ -217,5 +219,6 @@ func TestCreateReturnsBuildErrorUnchanged(t *testing.T) {
 	got, err := service.Create(t.Context(), whitespace, "a body", fio.PriorityHigh, someAuthorID())
 
 	assert.Equal(t, []error{fio.ErrBlankTitle}, joinedErrors(t, err))
+	require.ErrorIs(t, err, fio.ErrValidation)
 	assert.Equal(t, fio.Fio{}, got)
 }
