@@ -25,9 +25,9 @@ func validFio() fio.Fio {
 	}
 }
 
-// TestValidate breaks one rule per case, starting from validFio. A new rule
-// adds rows here. notWantErr names an error the case must not report, so one
-// mistake produces one error.
+// TestValidate breaks one rule per case, starting from validFio, and wants its
+// sentinel, an [fio.ErrValidation]. A new rule adds rows here. notWantErr
+// names an error the case must not report, so one mistake produces one error.
 func TestValidate(t *testing.T) {
 	t.Parallel()
 
@@ -84,11 +84,13 @@ func TestValidate(t *testing.T) {
 			switch {
 			case tt.wantErr == nil:
 				require.NoError(t, err)
-			case tt.notWantErr == nil:
-				require.ErrorIs(t, err, tt.wantErr)
+			case tt.notWantErr != nil:
+				require.NotErrorIs(t, err, tt.notWantErr)
+
+				fallthrough
 			default:
 				require.ErrorIs(t, err, tt.wantErr)
-				assert.NotErrorIs(t, err, tt.notWantErr)
+				require.ErrorIs(t, err, fio.ErrValidation)
 			}
 		})
 	}
