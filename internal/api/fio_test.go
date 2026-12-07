@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -47,9 +48,12 @@ type (
 	}
 )
 
-// authorID is the author_id every request sends.
 const (
+	// authorID is the author_id every request sends.
 	authorID = "0193b8f0-6c2a-7d3e-9f10-2b3c4d5e6f70"
+
+	// fiosPath is the path of the Fio collection.
+	fiosPath = "/api/v1/fios"
 )
 
 func (f storeFunc) Create(ctx context.Context, build func(number int) (fio.Fio, error)) (fio.Fio, error) {
@@ -62,27 +66,45 @@ func numbered(_ context.Context, build func(number int) (fio.Fio, error)) (fio.F
 	return build(42)
 }
 
-// newServer returns the package's Echo over the real fio.Service and store.
+// newServer returns the package's Echo over the real fio.Service and store,
+// logging nowhere.
 func newServer(t *testing.T, store fio.Store) *echo.Echo {
 	t.Helper()
 
 	logger := zerolog.Nop()
 
-	e, err := api.New(fio.NewService(&logger, store))
+	e, err := api.New(slog.New(zerolog.NewSlogHandler(logger)), fio.NewService(&logger, store))
 	require.NoError(t, err)
 
 	return e
+}
+
+// newRequest returns a request with the given method, path and JSON body.
+func newRequest(t *testing.T, method, path, body string) *http.Request {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+
+	return req
+}
+
+// serve serves req on a server whose store numbers every Fio 42.
+func serve(t *testing.T, req *http.Request) *httptest.ResponseRecorder {
+	t.Helper()
+
+	rec := httptest.NewRecorder()
+	newServer(t, storeFunc(numbered)).ServeHTTP(rec, req)
+
+	return rec
 }
 
 // serveFios serves POST /api/v1/fios with the given JSON body on e.
 func serveFios(t *testing.T, e *echo.Echo, body string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/fios", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-
 	rec := httptest.NewRecorder()
-	e.ServeHTTP(rec, req)
+	e.ServeHTTP(rec, newRequest(t, http.MethodPost, fiosPath, body))
 
 	return rec
 }
@@ -92,7 +114,7 @@ func serveFios(t *testing.T, e *echo.Echo, body string) *httptest.ResponseRecord
 func postFios(t *testing.T, body string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	return serveFios(t, newServer(t, storeFunc(numbered)), body)
+	return serve(t, newRequest(t, http.MethodPost, fiosPath, body))
 }
 
 // decodeCreated asserts a 201 JSON response and returns its body.
@@ -252,7 +274,7 @@ func TestServer_RejectsRequestsOutsideTheRoutes(t *testing.T) {
 		{
 			name:      "wrong method",
 			method:    http.MethodGet,
-			path:      "/api/v1/fios",
+			path:      fiosPath,
 			want:      http.StatusMethodNotAllowed,
 			wantAllow: "OPTIONS, POST",
 		},
@@ -262,9 +284,7 @@ func TestServer_RejectsRequestsOutsideTheRoutes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			req := httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, http.NoBody)
-			rec := httptest.NewRecorder()
-			newServer(t, storeFunc(numbered)).ServeHTTP(rec, req)
+			rec := serve(t, httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, http.NoBody))
 
 			decodeProblem(t, rec, tt.want)
 			// RFC 9110 §15.5.6: a 405 lists the methods the resource supports.
@@ -276,9 +296,7 @@ func TestServer_RejectsRequestsOutsideTheRoutes(t *testing.T) {
 func TestServer_AnswersOptionsWithTheAllowedMethods(t *testing.T) {
 	t.Parallel()
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/api/v1/fios", http.NoBody)
-	rec := httptest.NewRecorder()
-	newServer(t, storeFunc(numbered)).ServeHTTP(rec, req)
+	rec := serve(t, httptest.NewRequestWithContext(t.Context(), http.MethodOptions, fiosPath, http.NoBody))
 
 	assert.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
 	assert.Equal(t, "OPTIONS, POST", rec.Header().Get("Allow"))

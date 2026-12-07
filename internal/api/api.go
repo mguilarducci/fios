@@ -6,6 +6,7 @@ package api
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -14,6 +15,7 @@ import (
 	echomiddleware "github.com/oapi-codegen/echo-v5-middleware"
 
 	"github.com/mguilarducci/fios/internal/fio"
+	"github.com/mguilarducci/fios/internal/logging"
 )
 
 //go:generate go tool oapi-codegen -config oapi-codegen.yaml openapi.yaml
@@ -25,20 +27,31 @@ type server struct {
 }
 
 // New returns an Echo that serves the API's routes, creating Fios through
-// fios. Every routed request is validated against the embedded OpenAPI
-// document before it reaches a handler, and the handler binds the body the
-// validator checked. A panic is recovered, and every error is answered as an
-// RFC 9457 problem that exposes no internal error. It fails only when the
-// embedded document cannot be loaded.
-func New(fios *fio.Service) (*echo.Echo, error) {
+// fios and logging through logger. Every request gets a request ID, taken from
+// its X-Request-Id header or generated, answered in the same header and
+// stored on the request's context with [logging.WithRequestID], so that every
+// line the request causes can carry it. Every request is logged once, at
+// error level when it ended in an error. Every routed request is validated
+// against the embedded OpenAPI document before it reaches a handler, and the
+// handler binds the body the validator checked. A panic is recovered, and
+// every error is answered as an RFC 9457 problem that exposes no internal
+// error. It fails only when the embedded document cannot be loaded.
+func New(logger *slog.Logger, fios *fio.Service) (*echo.Echo, error) {
 	spec, err := GetSpec()
 	if err != nil {
 		return nil, fmt.Errorf("load the OpenAPI document: %w", err)
 	}
 
 	e := echo.NewWithConfig(echo.Config{
+		Logger:           logger,
 		HTTPErrorHandler: echo.ProblemDetailsHTTPErrorHandler(false),
 	})
+	e.Use(middleware.RequestIDWithConfig(middleware.RequestIDConfig{
+		RequestIDHandler: func(c *echo.Context, id string) {
+			c.SetRequest(c.Request().WithContext(logging.WithRequestID(c.Request().Context(), id)))
+		},
+	}))
+	e.Use(middleware.RequestLogger())
 	e.Use(middleware.Recover())
 	e.Use(echomiddleware.OapiRequestValidatorWithOptions(spec, &echomiddleware.Options{
 		DoNotValidateServers: true,
