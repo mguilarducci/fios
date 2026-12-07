@@ -17,7 +17,11 @@ Any file that grows too big, `<package>.go` included, becomes a directory of the
 
 ## Pure domain
 
-Domain types carry no serialization: no serialization struct tags (`json`, `yaml`, `db` and similar), no `MarshalJSON`/`UnmarshalJSON`, no `encoding/json` import. `validate` tags are allowed, as described in [ADR 0002](0002-validate-with-go-playground-validator.md). Transport formats stay out of the domain. Where serialization lives is not decided here.
+Domain types carry no serialization: no serialization struct tags (`json`, `yaml`, `db` and similar), no `MarshalJSON`/`UnmarshalJSON`, no `encoding/json` import. `validate` tags are allowed, as described in [ADR 0002](0002-validate-with-go-playground-validator.md). Transport formats stay out of the domain; they live in the transport packages below.
+
+## Transport packages
+
+HTTP transport lives in a package of its own, `internal/api`, not in the domain packages: domain packages know nothing about HTTP, and the HTTP handlers live in the transport package, one file per domain area, translating between the generated transport types and the domain. The conversion of domain values to and from HTTP formats lives there. See [ADR 0006](0006-serve-http-with-echo-and-oapi-codegen.md).
 
 ## Considered Options
 
