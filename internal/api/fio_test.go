@@ -12,9 +12,9 @@ import (
 	"uuid"
 
 	"github.com/labstack/echo/v5"
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 
 	"github.com/mguilarducci/fios/internal/api"
 	"github.com/mguilarducci/fios/internal/fio"
@@ -66,7 +66,9 @@ func numbered(_ context.Context, build func(number int) (fio.Fio, error)) (fio.F
 func newServer(t *testing.T, store fio.Store) *echo.Echo {
 	t.Helper()
 
-	e, err := api.New(fio.NewService(zap.NewNop(), store))
+	logger := zerolog.Nop()
+
+	e, err := api.New(fio.NewService(&logger, store))
 	require.NoError(t, err)
 
 	return e

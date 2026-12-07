@@ -7,22 +7,25 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
+	"github.com/rs/zerolog"
+
+	"github.com/mguilarducci/fios/internal/logging"
 )
 
 // main only calls run. Everything else, every deferred call included, lives
 // in run or the functions it calls, so deferred work always runs. Once run can
 // fail, main exits with status 1 on its error, which run will have logged.
 func main() {
-	run(os.Stderr)
+	run(os.Stdout)
 }
 
-// run logs to out through a production logger and serves until the process
-// receives SIGINT or SIGTERM.
+// run logs to out and serves until the process receives SIGINT or SIGTERM.
 func run(out io.Writer) {
-	logger := newLogger(out)
+	zerolog.TimeFieldFormat = time.RFC3339Nano //nolint:forbidigo // the one zerolog global, set once at startup (ADR 0004).
+
+	logger := logging.New(out)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -30,32 +33,12 @@ func run(out io.Writer) {
 	serve(ctx, logger)
 }
 
-// newLogger returns zap's production logger writing to w: JSON lines at info
-// level and above, with caller and stack traces at error level, changed to
-// ISO 8601 timestamps and no sampling. Writes go straight to w, unbuffered,
-// so the logger needs no Sync. zap's own internal errors (a failed write or
-// caller lookup) also go to w, as plain text: the one exception to the JSON
-// stream, kept so that such a failure is still visible.
-func newLogger(w io.Writer) *zap.Logger {
-	cfg := zap.NewProductionConfig()
-	cfg.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
-
-	sink := zapcore.Lock(zapcore.AddSync(w))
-	core := zapcore.NewCore(zapcore.NewJSONEncoder(cfg.EncoderConfig), sink, cfg.Level)
-
-	return zap.New(core,
-		zap.ErrorOutput(sink),
-		zap.AddCaller(),
-		zap.AddStacktrace(zapcore.ErrorLevel),
-	)
-}
-
 // serve logs that the server started, blocks until ctx is done, then logs
 // that it stopped.
-func serve(ctx context.Context, logger *zap.Logger) {
-	logger.Info("fios-server started")
+func serve(ctx context.Context, logger *zerolog.Logger) {
+	logger.Info().Msg("fios-server started")
 
 	<-ctx.Done()
 
-	logger.Info("fios-server stopped")
+	logger.Info().Msg("fios-server stopped")
 }
