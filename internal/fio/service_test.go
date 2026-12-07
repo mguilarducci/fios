@@ -3,6 +3,7 @@ package fio_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"uuid"
 
@@ -15,26 +16,51 @@ import (
 	"github.com/mguilarducci/fios/internal/fio"
 )
 
-// fakeNumberer hands out a fixed Number, or fails with err, and records the
-// context it received.
-type fakeNumberer struct {
-	number int
-	err    error
-	gotCtx context.Context //nolint:containedctx // records the context Create passes through.
+type (
+	// fakeStore runs build with a fixed Number and returns what build
+	// returns. When build succeeds and err is set, it fails with err, as a
+	// Store whose commit fails would. It records the context it received.
+	fakeStore struct {
+		number int
+		err    error
+		gotCtx context.Context //nolint:containedctx // records the context Create passes through.
+	}
+
+	// wrappingStore runs build with Number 1 and returns build's error
+	// wrapped, as a Store adapter that adds context to every error might.
+	wrappingStore struct{}
+)
+
+func (s *fakeStore) Create(ctx context.Context, build func(number int) (fio.Fio, error)) (fio.Fio, error) {
+	s.gotCtx = ctx
+
+	f, err := build(s.number)
+	if err != nil {
+		return fio.Fio{}, err
+	}
+
+	if s.err != nil {
+		return fio.Fio{}, s.err
+	}
+
+	return f, nil
 }
 
-func (n *fakeNumberer) NextNumber(ctx context.Context) (int, error) {
-	n.gotCtx = ctx
+func (wrappingStore) Create(_ context.Context, build func(number int) (fio.Fio, error)) (fio.Fio, error) {
+	f, err := build(1)
+	if err != nil {
+		return fio.Fio{}, fmt.Errorf("wrapping store: %w", err)
+	}
 
-	return n.number, n.err
+	return f, nil
 }
 
-// newService returns a Service that takes Numbers from numberer and logs to
-// the returned in-memory logs, at every level.
-func newService(numberer fio.Numberer) (*fio.Service, *observer.ObservedLogs) {
+// newService returns a Service that stores Fios in store and logs to the
+// returned in-memory logs, at every level.
+func newService(store fio.Store) (*fio.Service, *observer.ObservedLogs) {
 	core, logs := observer.New(zapcore.DebugLevel)
 
-	return fio.NewService(zap.New(core), numberer), logs
+	return fio.NewService(zap.New(core), store), logs
 }
 
 // TestCreate creates a Fio with a distinct value per argument, so a Create
@@ -42,7 +68,7 @@ func newService(numberer fio.Numberer) (*fio.Service, *observer.ObservedLogs) {
 func TestCreate(t *testing.T) {
 	t.Parallel()
 
-	service, _ := newService(&fakeNumberer{number: 42})
+	service, _ := newService(&fakeStore{number: 42})
 
 	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
@@ -59,7 +85,7 @@ func TestCreate(t *testing.T) {
 func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 	t.Parallel()
 
-	service, _ := newService(&fakeNumberer{number: 1})
+	service, _ := newService(&fakeStore{number: 1})
 
 	first, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
@@ -76,17 +102,17 @@ func TestCreateGeneratesDistinctUUIDv7IDs(t *testing.T) {
 	assert.NotEqual(t, first.ID, second.ID)
 }
 
-func TestCreatePassesContextToNumberer(t *testing.T) {
+func TestCreatePassesContextToStore(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	numberer := &fakeNumberer{number: 1}
-	service, _ := newService(numberer)
+	store := &fakeStore{number: 1}
+	service, _ := newService(store)
 
 	_, err := service.Create(ctx, "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
 
-	assert.Same(t, ctx, numberer.gotCtx)
+	assert.Same(t, ctx, store.gotCtx)
 }
 
 // TestCreateLogsCreation wants exactly one entry for a created Fio, carrying
@@ -95,7 +121,7 @@ func TestCreatePassesContextToNumberer(t *testing.T) {
 func TestCreateLogsCreation(t *testing.T) {
 	t.Parallel()
 
-	service, logs := newService(&fakeNumberer{number: 42})
+	service, logs := newService(&fakeStore{number: 42})
 
 	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 	require.NoError(t, err)
@@ -114,22 +140,22 @@ func TestCreateLogsCreation(t *testing.T) {
 	}, entry.ContextMap())
 }
 
-func TestCreateNumbererError(t *testing.T) {
+func TestCreateStoreError(t *testing.T) {
 	t.Parallel()
 
-	errNumberer := errors.New("numberer failed")
-	service, logs := newService(&fakeNumberer{err: errNumberer})
+	errStore := errors.New("store failed")
+	service, logs := newService(&fakeStore{number: 1, err: errStore})
 
 	got, err := service.Create(t.Context(), "a title", "a body", fio.PriorityHigh, someAuthorID())
 
-	require.ErrorIs(t, err, errNumberer)
-	require.EqualError(t, err, "fio: next number: numberer failed")
+	require.ErrorIs(t, err, errStore)
+	require.EqualError(t, err, "fio: store: store failed")
 	assert.Equal(t, fio.Fio{}, got)
 	assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 }
 
 // TestCreateRejects passes valid arguments changed per case, with a Number
-// from the Numberer, and wants the zero Fio, exactly the sentinels in
+// the Store hands to build, and wants the zero Fio, exactly the sentinels in
 // wantErrs, and no log entry.
 func TestCreateRejects(t *testing.T) {
 	t.Parallel()
@@ -170,7 +196,7 @@ func TestCreateRejects(t *testing.T) {
 			a := args{number: 7, title: "a title", body: "a body", priority: fio.PriorityLow, authorID: someAuthorID()}
 			tt.mutate(&a)
 
-			service, logs := newService(&fakeNumberer{number: a.number})
+			service, logs := newService(&fakeStore{number: a.number})
 
 			got, err := service.Create(t.Context(), a.title, a.body, a.priority, a.authorID)
 
@@ -179,4 +205,17 @@ func TestCreateRejects(t *testing.T) {
 			assert.Zero(t, logs.Len(), "Create must not log an error it returns")
 		})
 	}
+}
+
+// TestCreateReturnsBuildErrorUnchanged wants the error [fio.New] reported,
+// not the Store's wrapping of it.
+func TestCreateReturnsBuildErrorUnchanged(t *testing.T) {
+	t.Parallel()
+
+	service, _ := newService(wrappingStore{})
+
+	got, err := service.Create(t.Context(), whitespace, "a body", fio.PriorityHigh, someAuthorID())
+
+	assert.Equal(t, []error{fio.ErrBlankTitle}, joinedErrors(t, err))
+	assert.Equal(t, fio.Fio{}, got)
 }

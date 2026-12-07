@@ -9,44 +9,56 @@ import (
 )
 
 type (
-	// Numberer hands out the next Number for a new Fio.
-	Numberer interface {
-		NextNumber(ctx context.Context) (int, error)
+	// Store stores Fios.
+	Store interface {
+		// Create runs build with the next Number and stores the Fio it returns,
+		// all in one transaction. If build fails, Create stores nothing (the
+		// transaction rolls back) and returns build's error; the Store may
+		// wrap it.
+		Create(ctx context.Context, build func(number int) (Fio, error)) (Fio, error)
 	}
 
-	// Service creates Fios.
+	// Service creates and stores Fios.
 	Service struct {
-		logger   *zap.Logger
-		numberer Numberer
+		logger *zap.Logger
+		store  Store
 	}
 )
 
-// NewService returns a Service that takes Numbers from numberer and logs
-// through logger, named "fio".
-func NewService(logger *zap.Logger, numberer Numberer) *Service {
-	return &Service{logger: logger.Named("fio"), numberer: numberer}
+// NewService returns a Service that stores Fios in store and logs through
+// logger, named "fio".
+func NewService(logger *zap.Logger, store Store) *Service {
+	return &Service{logger: logger.Named("fio"), store: store}
 }
 
-// Create creates a Fio, open in backlog, from what a person provides. It
-// generates the ID as a UUID version 7 and takes the next Number from the
-// Numberer, passing ctx through, before building the Fio with [New].
+// Create creates and stores a Fio, open in backlog, from what a person
+// provides. It generates the ID as a UUID version 7 and hands the Store, with
+// ctx, a build function that builds the Fio with [New] from the Number the
+// Store gives it, so numbering and storing happen in one transaction.
 //
-// A Numberer error is returned wrapped. A Fio that breaks a rule is reported
-// as [New] reports it, after its Number has already been taken. On error,
-// Create returns the zero Fio and logs nothing: errors are handled once, by
-// the caller. On success, it logs "fio created" with the Fio's ID, Number and
+// A Fio that breaks a rule is reported as [New] reports it, unwrapped, and is
+// not stored. A validation error from build takes precedence over any error
+// the Store returns. Any other Store error is returned wrapped. On error, Create
+// returns the zero Fio and logs nothing: errors are handled once, by the
+// caller. On success, it logs "fio created" with the Fio's ID, Number and
 // AuthorID, never its Title or Body.
 func (s *Service) Create(ctx context.Context, title, body string, priority Priority, authorID uuid.UUID) (Fio, error) {
 	id := ID(uuid.NewV7())
 
-	number, err := s.numberer.NextNumber(ctx)
-	if err != nil {
-		return Fio{}, fmt.Errorf("fio: next number: %w", err)
+	var errBuild error
+
+	f, err := s.store.Create(ctx, func(number int) (Fio, error) {
+		built, err := New(id, number, title, body, priority, authorID)
+		errBuild = err
+
+		return built, err
+	})
+	if errBuild != nil {
+		return Fio{}, errBuild
 	}
 
-	f, err := New(id, number, title, body, priority, authorID)
 	if err != nil {
-		return Fio{}, err
+		return Fio{}, fmt.Errorf("fio: store: %w", err)
 	}
 
 	s.logger.Info("fio created",
