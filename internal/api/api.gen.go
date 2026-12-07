@@ -134,8 +134,32 @@ type Phase string
 // Priority How urgent a Fio is.
 type Priority string
 
+// Problem An RFC 9457 problem detail.
+type Problem struct {
+	// Detail A human-readable explanation of this occurrence.
+	Detail *string `json:"detail,omitempty"`
+
+	// Instance A URI reference that identifies this occurrence.
+	Instance *string `json:"instance,omitempty"`
+
+	// Status The HTTP status code of this occurrence.
+	Status int `json:"status"`
+
+	// Title A short, human-readable summary of the problem type.
+	Title string `json:"title"`
+
+	// Type A URI reference that identifies the problem type; about:blank when the problem is the HTTP status itself.
+	Type string `json:"type"`
+}
+
 // Status Whether a Fio is still active.
 type Status string
+
+// BadRequest An RFC 9457 problem detail.
+type BadRequest = Problem
+
+// InternalServerError An RFC 9457 problem detail.
+type InternalServerError = Problem
 
 // CreateFioJSONRequestBody defines body for CreateFio for application/json ContentType.
 type CreateFioJSONRequestBody = CreateFioRequest
@@ -212,6 +236,10 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 
 }
 
+type BadRequestApplicationProblemPlusJSONResponse Problem
+
+type InternalServerErrorApplicationProblemPlusJSONResponse Problem
+
 type CreateFioRequestObject struct {
 	Body *CreateFioJSONRequestBody
 }
@@ -244,6 +272,38 @@ func (response CreateFio201JSONResponse) VisitCreateFioResponse(w http.ResponseW
 		w.Header().Set("Location", v)
 	}
 	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFio400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFio400ApplicationProblemPlusJSONResponse) VisitCreateFioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFio500ApplicationProblemPlusJSONResponse struct {
+	InternalServerErrorApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFio500ApplicationProblemPlusJSONResponse) VisitCreateFioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalServerErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -321,19 +381,25 @@ func (sh *strictHandler) CreateFio(ctx *echo.Context) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"Zl58T8jcp7XyjTNlUugwOtb9PQA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
