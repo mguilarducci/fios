@@ -17,7 +17,7 @@ const (
 // that clears one actually changes it.
 func validFio() fio.Fio {
 	return fio.Fio{
-		ID:       fio.ID(someID),
+		ID:       someID(),
 		Number:   7,
 		Title:    "Write the first rule",
 		Body:     "Start with the ID.",
@@ -41,7 +41,7 @@ func TestValidate(t *testing.T) {
 		notWantErr error
 	}{
 		{name: "valid Fio is accepted", mutate: func(*fio.Fio) {}},
-		{name: "empty ID is rejected", mutate: func(f *fio.Fio) { f.ID = fio.EmptyID }, wantErr: fio.ErrEmptyID},
+		{name: "empty ID is rejected", mutate: func(f *fio.Fio) { f.ID = fio.ID{} }, wantErr: fio.ErrEmptyID},
 		{name: "Number one is accepted", mutate: func(f *fio.Fio) { f.Number = 1 }},
 		{name: "Number zero is rejected", mutate: func(f *fio.Fio) { f.Number = 0 }, wantErr: fio.ErrInvalidNumber},
 		{name: "negative Number is rejected", mutate: func(f *fio.Fio) { f.Number = -1 }, wantErr: fio.ErrInvalidNumber},
@@ -118,7 +118,7 @@ func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 	// rule breaks in a Fio of its own.
 	brokenFios := []fio.Fio{
 		{
-			ID:       fio.EmptyID,
+			ID:       fio.ID{},
 			Number:   0,
 			Title:    " ",
 			Priority: unknownValue,
@@ -127,7 +127,7 @@ func TestValidateReportsOnlyKnownSentinels(t *testing.T) {
 			AuthorID: "",
 		},
 		{
-			ID:       fio.ID(someID),
+			ID:       someID(),
 			Number:   1,
 			Title:    "Done while open",
 			Priority: fio.PriorityNone,
