@@ -1,0 +1,35 @@
+# Local Postgres for the test suite, started by `mise run db`.
+#
+# The project name is fixed, so every git worktree (including the temporary
+# worktree of the pre-push hook) shares this one container and its volume
+# instead of clashing on port 5432. The test job in
+# .github/workflows/ci.yml runs the same image as a service container. Keep
+# the image, the credentials and the healthcheck aligned with it, and the
+# credentials with the `PG*` variables of the `test` task in mise.toml.
+# Dependabot bumps the image here only (.github/dependabot.yml); copy the new
+# digest to ci.yml by hand.
+name: fios
+
+services:
+  postgres:
+    # Pinned by digest, as zizmor requires for the CI service container.
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Since Postgres 18 the image keeps its data under a versioned
+      # subdirectory of /var/lib/postgresql, so the volume mounts the parent.
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Checks over TCP: while the image initializes a new volume, its
+      # temporary server listens on the Unix socket only, so a socket check
+      # would report ready before the real server starts.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=postgres"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres:

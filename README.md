@@ -14,6 +14,11 @@ This installs the pinned tools (Go, linters, lefthook, gitleaks) and the git
 hooks. `lefthook install` runs after every `mise install`, so running it again
 repairs the hooks.
 
+The tests need Docker running: `mise run test` (and so `mise run check` and
+the pre-push hook) first runs `mise run db`, which starts the local Postgres
+from `compose.yaml` (see AGENTS.md). Stop it with `docker compose down`; add
+`--volumes` to also delete its data.
+
 ### Git hooks
 
 [lefthook](https://lefthook.dev) runs these checks, configured in `lefthook.yml`:
@@ -72,6 +77,8 @@ them silently. Git clients that don't load mise into `PATH` hit this too: run
   (comma-separated command or script names from `lefthook.yml`).
 - When `lint:vuln` can't reach the vulnerability database, the push fails;
   `LEFTHOOK_EXCLUDE=check git push ...` skips the whole pre-push `check`.
+- Without Docker running, the push fails at `db`: start Docker, or skip the
+  check with `LEFTHOOK_EXCLUDE=check git push ...`.
 - Skip a whole hook: `git commit --no-verify` or `git push --no-verify`.
 - Personal, permanent tweaks go in `lefthook-local.yml`, which git ignores.
 
